@@ -5,12 +5,13 @@ import {readSource} from "../helpers/source.js";
 
 const BUN_VERSION = "1.4.4";
 const MINIMUM_NODE = "22.19.0";
+const UNDICI_VERSION = "8.13.1";
 const config = parse(readSource(".github/workflows/test.yml"));
 const manifest = JSON.parse(readSource("package.json"));
 const setup = (job, action) => job.steps.find(step => step.uses?.startsWith(`${action}@`));
 
 it("declares the Node floor required by the pinned Undici release", () => {
-    assert.equal(manifest.dependencies.undici, "8.12.4");
+    assert.equal(manifest.dependencies.undici, UNDICI_VERSION);
     assert.equal(manifest.engines.node, `>=${MINIMUM_NODE}`);
 });
 
