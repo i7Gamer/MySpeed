@@ -9,6 +9,16 @@ const needs = (job) => Array.isArray(job.needs) ? job.needs : [job.needs].filter
 describe('qualification ordering', () => {
     const jobs = workflow('qualify-release').jobs;
 
+    it('uses the qualified Ubuntu image for Linux x64 release checks', () => {
+        const runner = 'ubuntu-24.04';
+        const binaries = workflow('build-binaries').jobs['build-linux'].strategy.matrix.include;
+        for (const label of ['x64', 'x64-baseline']) {
+            assert.equal(binaries.find(row => row.label === label)?.runner, runner, label);
+        }
+        const images = workflow('build-docker').jobs.build.strategy.matrix.include;
+        assert.equal(images.find(row => row.platform === 'linux/amd64')?.runner, runner);
+    });
+
     it('builds installers only from completed qualified binaries', () => {
         assert.ok(needs(jobs.msi).includes('binaries'));
         assert.ok(needs(jobs.msi).includes('prepare'));
