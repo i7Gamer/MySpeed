@@ -166,16 +166,17 @@ jobs:
           # Nehalem/SSE4.2 runtime, which dispatches AVX2/AVX-512 paths at run
           # time. Both artifact names remain for compatibility with old URLs.
           # Every native leg must run the same required artifact checks.
+          # Keep the x64 legs on the image with the qualified Nehalem QEMU probe.
           - label: x64
             target: bun-linux-x64
-            runner: ubuntu-latest
+            runner: ubuntu-24.04
             artifact_name: MySpeed-linux-x64
             verify: true
           - label: x64-baseline
             # Explicit baseline targets still request a separate runtime
             # download; compile natively and retain the compatibility filename.
             target: bun-linux-x64
-            runner: ubuntu-latest
+            runner: ubuntu-24.04
             artifact_name: MySpeed-linux-x64-baseline
             verify: true
           - label: arm64
