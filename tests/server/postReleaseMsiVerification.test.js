@@ -7,7 +7,7 @@ import path from "node:path";
 import {describe, it} from "node:test";
 import {fileURLToPath} from "node:url";
 
-import {createPostReleaseMsiEvidenceFixture, createZipBuffer}
+import {createPostReleaseMsiEvidenceFixtureFactory, createZipBuffer}
     from "../helpers/post-release-msi-evidence-fixture.mjs";
 import {verifyV161PostReleaseMsiEvidence as verifyProductionEvidence, runV161PostReleaseMsiVerificationCli,
     POST_RELEASE_MSI_VERIFICATION_CONSTANTS}
@@ -59,6 +59,32 @@ const withTempDir = async fn => {
 };
 
 describe("v1.6.1 post-release MSI evidence verification", () => {
+    const createPostReleaseMsiEvidenceFixture = createPostReleaseMsiEvidenceFixtureFactory();
+
+    it("keeps modified evidence and archive bytes isolated between cases", async () => {
+        const [changed, clean] = await Promise.all([
+            createPostReleaseMsiEvidenceFixture({
+                mutateResult: result => { result.hostRows[0].overlayCleanup.removed = false; }
+            }),
+            createPostReleaseMsiEvidenceFixture()
+        ]);
+        assert.equal(changed.result.hostRows[0].overlayCleanup.removed, false);
+        assert.equal(clean.result.hostRows[0].overlayCleanup.removed, true);
+        assert.notEqual(changed.archiveSha256, clean.archiveSha256);
+
+        const requestDigest = sha256(clean.files.get("msi-host-request.json"));
+        const nonce = clean.request.context.nonce;
+        changed.request.context.nonce = "";
+        changed.files.get("msi-host-request.json").fill(0);
+        changed.archiveBytes.fill(0);
+        const next = await createPostReleaseMsiEvidenceFixture();
+        assert.equal(clean.request.context.nonce, nonce);
+        assert.equal(next.request.context.nonce, nonce);
+        assert.equal(sha256(clean.files.get("msi-host-request.json")), requestDigest);
+        assert.equal(sha256(next.files.get("msi-host-request.json")), requestDigest);
+        assert.equal(sha256(clean.archiveBytes), next.archiveSha256);
+    });
+
     it("replays all 14 rows and produces accepted, nonqualifying inspection report", async () => {
         const fixture = await createPostReleaseMsiEvidenceFixture();
         const inspection = await verifyV161PostReleaseMsiEvidence({

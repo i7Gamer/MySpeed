@@ -420,15 +420,10 @@ export function createZipBuffer(files, zipOptions = {}) {
     return Buffer.concat([...parts, ...cdEntries, eocd]);
 }
 
-/**
- * Creates a complete valid synthetic evidence bundle for v1.6.1 MSI lifecycle verification.
- * @param {Object} [options]
- * @returns {Promise<Object>}
- */
-export async function createPostReleaseMsiEvidenceFixture(options = {}) {
+async function produceHostEvidence(harnessOverrides) {
     const target = createPostReleaseV161Target();
     const harness = createPostReleaseV161HarnessContext();
-    if (options.harnessOverrides) Object.assign(harness, options.harnessOverrides);
+    if (harnessOverrides) Object.assign(harness, harnessOverrides);
 
     const envelope = createV161PostReleaseMsiEnvelope(target, harness);
     const acquisitionPlan = buildV161PostReleaseMsiAcquisitionPlan(envelope, harness, PREPARATION_ROOT);
@@ -615,7 +610,7 @@ export async function createPostReleaseMsiEvidenceFixture(options = {}) {
         hostRequest: host.request
     });
 
-    let request = structuredClone(bound.hostRequest);
+    const request = structuredClone(bound.hostRequest);
 
     // Execute synthetic host operations to produce valid hostResult
     const rowVectors = new Map(request.rows.map(row => {
@@ -696,8 +691,11 @@ export async function createPostReleaseMsiEvidenceFixture(options = {}) {
         cleanupRow: async ({groupZero}) => ({groupZeroBeforeRemoval: groupZero, removed: true})
     };
 
-    let result = structuredClone(await runWindowsMsiLifecycleHost(request, operations, {monotonicMilliseconds: () => now}));
+    const result = structuredClone(await runWindowsMsiLifecycleHost(request, operations, {monotonicMilliseconds: () => now}));
+    return {target, harness, request, result};
+}
 
+function packageHostEvidence({target, harness, request, result}, options) {
     if (options.mutateRequest) options.mutateRequest(request);
     if (options.mutateResult) options.mutateResult(result);
 
@@ -774,5 +772,23 @@ export async function createPostReleaseMsiEvidenceFixture(options = {}) {
         archiveSha256,
         artifactMetadata,
         expectedExecution
+    };
+}
+
+// Standalone callers still drive the whole producer for each fixture they request.
+export async function createPostReleaseMsiEvidenceFixture(options = {}) {
+    return packageHostEvidence(await produceHostEvidence(options.harnessOverrides), options);
+}
+
+// Each verifier suite gets its own producer. Only its unchanged 14-row output is reused:
+// tampering, closure reads, manifest sealing, ZIP bytes, and metadata are fresh per case.
+export function createPostReleaseMsiEvidenceFixtureFactory() {
+    let defaultEvidence;
+    return async (options = {}) => {
+        if (options.harnessOverrides) return createPostReleaseMsiEvidenceFixture(options);
+        defaultEvidence ??= produceHostEvidence();
+        const {target, ...evidence} = await defaultEvidence;
+        // The target is deeply frozen and branded by the binder. Nothing mutable is shared.
+        return packageHostEvidence({target, ...structuredClone(evidence)}, options);
     };
 }
