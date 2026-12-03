@@ -3,8 +3,10 @@ import assert from "node:assert/strict";
 import childProcess from "node:child_process";
 import crypto from "node:crypto";
 import path from "node:path";
+import {invokePowerShellScriptBatch} from "../helpers/powershellScriptBatch.js";
 
 const SCRIPT = path.resolve("scripts/qualification/windows-msi-rollback-state.ps1");
+const BATCH_CASE_SCRIPT = path.resolve("tests/helpers/windowsMsiRollbackStateCase.ps1");
 const POWERSHELL = process.platform === "win32"
     ? `${process.env.SystemRoot ?? "C:\\Windows"}\\System32\\WindowsPowerShell\\v1.0\\powershell.exe`
     : "pwsh";
@@ -123,6 +125,27 @@ const run = input => {
     return JSON.parse(result.stdout);
 };
 
+// Only batch successful Simulate calls whose assertions are on the returned state.
+// CLI success controls and every nonzero process-exit assertion keep their own -File launch.
+const runVariants = (variants, prepare) => {
+    const requests = variants.map(variant => {
+        const input = validSimulation();
+        prepare(input, variant);
+        return {mode: "Simulate", inputJson: JSON.stringify(input)};
+    });
+    const {result, cases} = invokePowerShellScriptBatch({powershell: POWERSHELL, script: BATCH_CASE_SCRIPT,
+        requests, timeout: PROCESS_TIMEOUT_MS});
+    const details = processFailureDetails(result);
+    assert.equal(result.error, undefined, details);
+    assert.equal(result.status, 0, `${details}\n${result.stdout}\n${result.stderr}`);
+    assert.equal(cases.length, requests.length);
+    return cases.map(({status, stdout, stderr}, i) => {
+        assert.equal(status, 0, `variant ${i + 1}: ${stderr}`);
+        assert.notEqual(stdout.trim(), "", `variant ${i + 1}: missing simulation JSON`);
+        return JSON.parse(stdout);
+    });
+};
+
 const reject = (input, pattern) => {
     const result = invoke(input);
     const details = processFailureDetails(result);
@@ -199,18 +222,18 @@ describe("sacrificial MSI rollback callback state", () => {
             input => { input.events[4].errorCode += 1; },
             input => { input.events[4].parameters[ERROR_SYSTEM_PARAMETER_INDEX] = "OtherFile"; }
         ];
-        for (const mutate of mutations) {
-            const input = validSimulation();
+        const results = runVariants(mutations, (input, mutate) => {
             mutate(input);
             delete input.completion;
-            const result = run(input);
+        });
+        for (const result of results) {
             assert.equal(result.callbacks.at(-1).accepted, false);
             assert.equal(result.callbacks.at(-1).response, "UNAUTHORIZED");
         }
     });
 
     boundedTest("does not apply the ACE unless removal and target state are proven", () => {
-        for (const mutate of [
+        const results = runVariants([
             facts => { facts.removeExistingProductsCompleted = false; },
             facts => { facts.targetDirectoryPresent = false; },
             facts => { facts.targetDirectoryOwned = false; },
@@ -219,12 +242,12 @@ describe("sacrificial MSI rollback callback state", () => {
             facts => { facts.nonInheriting = false; },
             facts => { facts.targetPath = OTHER_PATH; },
             facts => { facts.originalSecurity = differentSecurityDescriptor(); }
-        ]) {
-            const input = validSimulation();
+        ], (input, mutate) => {
             input.events = input.events.slice(0, 3);
             delete input.completion;
             mutate(input.operationFacts.observeTarget);
-            const result = run(input);
+        });
+        for (const result of results) {
             assert.deepEqual(result.operationCalls, ["observeTarget"]);
             assert.equal(result.callbacks.at(-1).response, "UNAUTHORIZED");
             assert.equal(result.state.denyAceMayBeActive, false);
@@ -232,17 +255,17 @@ describe("sacrificial MSI rollback callback state", () => {
     });
 
     boundedTest("conservatively requires cleanup after partial or unverifiable ACE application", () => {
-        for (const mutate of [
+        const results = runVariants([
             facts => { facts.applyDenyAce.applied = false; },
             facts => { facts.verifyDenyAce.denyAcePresent = false; },
             facts => { facts.verifyDenyAce.denyAceCanonical = false; },
             facts => { facts.verifyDenyAce.installerWriteDenied = false; }
-        ]) {
-            const input = validSimulation();
+        ], (input, mutate) => {
             input.events = input.events.slice(0, 3);
             delete input.completion;
             mutate(input.operationFacts);
-            const result = run(input);
+        });
+        for (const result of results) {
             assert.equal(result.callbacks.at(-1).accepted, false);
             assert.equal(result.callbacks.at(-1).response, "UNAUTHORIZED");
             assert.equal(result.state.phase, "cleanup-required");
@@ -261,11 +284,11 @@ describe("sacrificial MSI rollback callback state", () => {
             (_, facts) => { facts.inheritanceRestored = false; },
             (_, facts) => { facts.originalSecurity = differentSecurityDescriptor(); }
         ];
-        for (const mutate of cases) {
-            const input = validSimulation();
+        const results = runVariants(cases, (input, mutate) => {
             delete input.completion;
             mutate(input.operationFacts.removeDenyAce, input.operationFacts.verifyOriginalSecurity);
-            const result = run(input);
+        });
+        for (const result of results) {
             assert.equal(result.callbacks[4].accepted, false);
             assert.equal(result.callbacks[4].response, "UNAUTHORIZED");
             assert.notEqual(result.state.phase, "cancel-requested");
@@ -287,10 +310,8 @@ describe("sacrificial MSI rollback callback state", () => {
             completion => { completion.originalSecurity = differentSecurityDescriptor(); },
             completion => { completion.manualCancellation = true; }
         ];
-        for (const mutate of mutations) {
-            const input = validSimulation();
-            mutate(input.completion);
-            const result = run(input);
+        const results = runVariants(mutations, (input, mutate) => mutate(input.completion));
+        for (const result of results) {
             assert.equal(result.completion.accepted, false);
             assert.equal(result.completion.qualifying, false);
             assert.deepEqual(result.completion.releaseGatesCleared, []);
@@ -302,7 +323,7 @@ describe("sacrificial MSI rollback callback state", () => {
         observed.completion.msiReturnCode = 1603;
         assert.equal(run(observed).completion.accepted, true);
 
-        for (const mutate of [
+        const results = runVariants([
             completion => { completion.writeFailureObserved = false; },
             completion => { completion.controllerCancelIssued = false; },
             completion => { completion.rollbackObserved = false; },
@@ -311,12 +332,11 @@ describe("sacrificial MSI rollback callback state", () => {
             completion => { completion.denyAcePresent = true; },
             completion => { completion.originalSecurity = differentSecurityDescriptor(); },
             completion => { completion.manualCancellation = true; }
-        ]) {
-            const input = validSimulation();
+        ], (input, mutate) => {
             input.completion.msiReturnCode = 1603;
             mutate(input.completion);
-            assert.equal(run(input).completion.accepted, false);
-        }
+        });
+        for (const result of results) assert.equal(result.completion.accepted, false);
     });
 
     boundedTest("fails closed on malformed or coercible request, event, fact, and completion shapes", () => {
