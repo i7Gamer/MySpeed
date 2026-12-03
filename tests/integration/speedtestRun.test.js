@@ -1,5 +1,6 @@
 import {outboundHttp} from "../../server/util/outboundHttp.js";
-import { describe, it, before, after, beforeEach, afterEach, mock } from "node:test";
+import { describe, it, before, after, beforeEach, afterEach } from "node:test";
+import { AsyncLocalStorage } from "node:async_hooks";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -15,7 +16,14 @@ after(async () => {
     await server?.close();
 });
 
-beforeEach(async () => {
+beforeEach(async (t) => {
+    // A run can retry a provider download. Skip only that check for the
+    // test's absent CLIs, so a real spawn still reaches the ENOENT handler.
+    const exists = fs.existsSync;
+    const suffix = process.platform === "win32" ? ".exe" : "";
+    const binaries = new Set(["speedtest", "librespeed-cli"].map(
+        cli => path.join(server.dataDir, "bin", cli + suffix)));
+    t.mock.method(fs, "existsSync", file => binaries.has(file) || exists(file));
     await seedTests(server.tests, []);
 });
 
@@ -87,15 +95,10 @@ describe("a speedtest that cannot start", () => {
         savedInterface = await server.config.getValue('interface');
         interfaceMap[HARNESS_INTERFACE] = HARNESS_IP;
         await server.config.updateValue('interface', HARNESS_INTERFACE);
-        // Bypass download only: the real spawn must still see an absent CLI.
-        const exists = fs.existsSync;
-        mock.method(fs, 'existsSync', file => path.dirname(String(file)) === path.join(server.dataDir, 'bin')
-            ? true : exists(file));
         await seedTarget({provider: "ookla"});
     });
 
     afterEach(async () => {
-        mock.restoreAll();
         for (const key of Object.keys(interfaceMap)) delete interfaceMap[key];
         Object.assign(interfaceMap, savedInterfaces);
         await server.config.updateValue('interface', savedInterface);
@@ -570,21 +573,35 @@ describe("the round and its healthchecks check", () => {
      * cron the installer scripts hand out that is a check flapping once a
      * minute for the whole hold. The two now ask one question.
      */
-    it("keeps the check down for a watched failure this round skipped", async () => {
+    it("keeps the check down for a watched failure this round skipped", async (t) => {
         const targets = await import("../../server/controller/targets.js");
         const {clearBackoff, recordRateLimit} = await import("../../server/util/rateLimitBackoff.js");
 
         const wan = await seedTarget({provider: "ookla", name: "WAN"});
-        await targets.create({name: "Demo", provider: "preview"});
+        const demo = await targets.create({name: "Demo", provider: "preview"});
 
         // The WAN is down and its provider has just refused, so this round
         // skips it and measures only the demo member, which cannot fail.
         await seedTests(server.tests, [{created: new Date().toISOString(), targetId: wan.id,
             ping: -1, download: -1, upload: -1, error: "no route to host"}]);
-        recordRateLimit("ookla");
+        // The neighbouring round test uses the real clocks. Here the demo
+        // only witnesses a successful member: keep its progress callbacks
+        // and event-loop turns, but not their artificial time between steps.
+        const timerScope = new AsyncLocalStorage();
+        const setRealTimeout = globalThis.setTimeout;
+        const steps = task.previewProgressSteps().length;
+        const interval = task.PREVIEW_RUN_MS / steps;
+        let accelerated = 0;
+        const clock = t.mock.method(globalThis, "setTimeout", (callback, ms, ...args) => {
+            if (timerScope.getStore() !== demo.id || task.getProgress().target?.id !== demo.id || ms !== interval)
+                return setRealTimeout(callback, ms, ...args);
+            accelerated++;
+            return setRealTimeout(callback, 0, ...args);
+        });
 
         try {
-            assert.deepEqual(await pingsOf(() => task.create("auto")),
+            recordRateLimit("ookla");
+            assert.deepEqual(await pingsOf(() => timerScope.run(demo.id, () => task.create("auto"))),
                 [`${PING_URL}/start`, `${PING_URL}/fail`],
                 "a round that skipped the failing line reported itself clean");
 
@@ -596,7 +613,13 @@ describe("the round and its healthchecks check", () => {
             // round's.
             assert.equal(await server.tests.count({where: {targetId: wan.id}}), 1,
                 "the hold did not skip the WAN, so this round measured the failing line itself");
+            assert.equal(accelerated, steps, "only the demo progress delays should be shortened");
+            const samples = await server.tests.findAll({where: {targetId: demo.id}});
+            assert.equal(samples.length, 1, "the demo should still account for a real round member");
+            assert.equal(samples[0].error, null);
         } finally {
+            clock.mock.restore();
+            timerScope.disable();
             clearBackoff("ookla");
         }
     });
