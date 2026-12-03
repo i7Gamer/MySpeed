@@ -108,17 +108,17 @@ const stillSpeaks = (target, row, now) => {
  * back down. One question, asked in both places, so the two cannot disagree
  * about the same lines.
  */
-export const watchedFailureStands = async (now = Date.now()) => {
+export const watchedFailureStands = async (now = Date.now(), unconfirmed) => {
     const all = await targetsController.listAll();
     const scope = targetsController.alertingScope(all);
 
-    if (scope === null) return isFailedTest(await getLatest());
+    if (scope === null) return !unconfirmed?.size && isFailedTest(await getLatest());
 
     // The scope as rows rather than as ids: whether a verdict is still current
     // is a question about the target's schedule, and reading it off the scope
     // itself is what keeps the two from drifting into disagreeing about which
     // lines are watched.
-    const watched = all.filter((target) => scope.includes(target.id));
+    const watched = all.filter((target) => scope.includes(target.id) && !unconfirmed?.has(target.id));
 
     const verdicts = await Promise.all(watched.map(async (target) =>
         ({target, row: await getLatest(target.id)})));
