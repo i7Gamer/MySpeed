@@ -2,6 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { beforeEach } from "node:test";
+import { trackTimerJobs } from "./ownedSchedule.js";
 
 /**
  * Boots the real Express app against a throwaway sqlite database and a real
@@ -65,12 +66,14 @@ export const bootServer = async () => {
     delete process.env.PREVIEW_MODE;
 
     process.chdir(dataDir);
+    const drainTimerJobs = trackTimerJobs();
 
     const {default: app, resetRateLimits} = await import("../../../server/app.js");
     const {default: db} = await import("../../../server/config/database.js");
     const {runMigrations} = await import("../../../server/util/migrationRunner.js");
     const config = await import("../../../server/controller/config.js");
     const tests = await import("../../../server/models/Speedtests.js");
+    const timer = await import("../../../server/tasks/timer.js");
     const {initialize: initializeIntegrations} = await import("../../../server/controller/integrations.js");
 
     await db.authenticate();
@@ -104,7 +107,15 @@ export const bootServer = async () => {
         close: async () => {
             closed = true;
 
-            await new Promise((resolve) => server.close(resolve));
+            const listenerClosed = new Promise((resolve) => server.close(resolve));
+            timer.stopTimer();
+            await listenerClosed;
+
+            // An admitted restore can arm jobs while HTTP drains. Stop those
+            // too, then wait for this timer's current and retired callbacks
+            // before taking their database away.
+            timer.stopTimer();
+            await drainTimerJobs();
             await db.close().catch(() => undefined);
             process.chdir(originalCwd);
             fs.rmSync(dataDir, {recursive: true, force: true});

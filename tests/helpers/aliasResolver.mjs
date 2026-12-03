@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { createRequire } from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 /**
@@ -11,6 +12,10 @@ import { fileURLToPath, pathToFileURL } from "node:url";
  * modules, not components.
  */
 const CLIENT_SRC = path.resolve(fileURLToPath(import.meta.url), "..", "..", "..", "client", "src");
+
+const APP_TIMER = new URL("../../server/tasks/timer.js", import.meta.url);
+const requireFromTimer = createRequire(APP_TIMER);
+const OWNED_SCHEDULE = new URL("../integration/helpers/ownedSchedule.js", import.meta.url).href;
 
 const CANDIDATES = ["", ".js", ".mjs", ".jsx", ".json", "/index.js", "/index.jsx"];
 
@@ -41,7 +46,15 @@ export async function resolve(specifier, context, next) {
     }
 
     try {
-        return await next(specifier, context);
+        const resolved = await next(specifier, context);
+
+        // Node links static imports before bootServer can run. Intercept only
+        // the timer's real dependency, not other users of the shared registry.
+        if (context.parentURL === APP_TIMER.href && specifier === "node-schedule"
+            && resolved.url === pathToFileURL(requireFromTimer.resolve(specifier)).href)
+            return next(OWNED_SCHEDULE, context);
+
+        return resolved;
     } catch (error) {
         // A directory - "./components/Pagination", meaning its index file - is
         // refused with a code of its own rather than as not found, and wants
