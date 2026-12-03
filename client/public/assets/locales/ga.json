@@ -190,6 +190,7 @@
     "tests_imported_partial": "Tástálacha iompórtáilte: {{imported}}, fágtha ar lár: {{skipped}}",
     "import_test_error": "Tharla earráid agus na tástálacha á n-iompórtáil",
     "import_config_error": "Tharla earráid agus an chumraíocht á hallmhairiú",
+    "import_config_schedule_pending": "Tá na socruithe allmhairithe, ach níorbh fhéidir an sceideal a nuashonrú.",
     "import_config_error_key": "Níorbh fhéidir an chumraíocht a iompórtáil: níl an luach stóráilte le haghaidh \"{{key}}\" bailí",
     "export": "Easpórtáil",
     "import": "Iompórtáil",

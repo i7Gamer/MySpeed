@@ -190,6 +190,7 @@
     "tests_imported_partial": "{{imported}} pengujian diimpor, {{skipped}} dilewati",
     "import_test_error": "Terjadi kesalahan saat mengimpor pengujian",
     "import_config_error": "Terjadi kesalahan saat mengimpor konfigurasi",
+    "import_config_schedule_pending": "Pengaturan telah diimpor, tetapi jadwal tidak dapat diperbarui.",
     "import_config_error_key": "Konfigurasi tidak dapat diimpor: nilai tersimpan untuk \"{{key}}\" tidak valid",
     "export": "Ekspor",
     "import": "Impor",

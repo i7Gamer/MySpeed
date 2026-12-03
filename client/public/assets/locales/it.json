@@ -190,6 +190,7 @@
     "tests_imported_partial": "Test importati: {{imported}}, saltati: {{skipped}}",
     "import_test_error": "Si è verificato un errore durante l'importazione dei test",
     "import_config_error": "Si è verificato un errore durante l'importazione della configurazione",
+    "import_config_schedule_pending": "Le impostazioni sono state importate, ma non è stato possibile aggiornare la pianificazione.",
     "import_config_error_key": "Impossibile importare la configurazione: il valore salvato per \"{{key}}\" non è valido",
     "export": "Esportazione",
     "import": "Importazione",

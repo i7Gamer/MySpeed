@@ -190,6 +190,7 @@
     "tests_imported_partial": "已匯入 {{imported}} 次測試，略過 {{skipped}} 次",
     "import_test_error": "匯入測試時發生錯誤",
     "import_config_error": "匯入設定時發生錯誤",
+    "import_config_schedule_pending": "設定已匯入，但無法更新排程。",
     "import_config_error_key": "無法匯入設定：「{{key}}」儲存的值無效",
     "export": "匯出",
     "import": "匯入",

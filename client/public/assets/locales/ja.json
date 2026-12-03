@@ -190,6 +190,7 @@
     "tests_imported_partial": "インポートしたテスト: {{imported}}、スキップ: {{skipped}}",
     "import_test_error": "テストのインポート中にエラーが発生しました",
     "import_config_error": "設定のインポート中にエラーが発生しました",
+    "import_config_schedule_pending": "設定をインポートしましたが、スケジュールを更新できませんでした。",
     "import_config_error_key": "設定をインポートできませんでした:「{{key}}」の保存値が無効です",
     "export": "エクスポート",
     "import": "インポート",

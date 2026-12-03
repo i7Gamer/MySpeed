@@ -190,6 +190,7 @@
     "tests_imported_partial": "已导入 {{imported}} 次测速，跳过 {{skipped}} 次",
     "import_test_error": "导入测速时发生错误",
     "import_config_error": "导入配置时发生错误",
+    "import_config_schedule_pending": "配置已导入，但无法更新测速计划。",
     "import_config_error_key": "无法导入配置：“{{key}}”的已保存值无效",
     "export": "导出",
     "import": "导入",

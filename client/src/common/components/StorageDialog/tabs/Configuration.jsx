@@ -53,6 +53,9 @@ export default ({close}) => {
             return;
         }
 
+        if (body?.committed === true && body.scheduleApplied === false)
+            return updateToast(t("storage.import_config_schedule_pending"), "orange");
+
         // Left open on a refusal, the way the tests tab beside it is: closing
         // dropped the operator back to the dashboard with a red toast and no
         // dialog to pick another file in.

@@ -62,6 +62,10 @@ let currentCron;
  */
 let currentTimezone;
 
+// The accepted request, not necessarily the effective rule above. An
+// unarmable requested cron can be served by a healthy default schedule.
+let adoptedSchedule;
+
 /**
  * Bumped every time the schedule is torn down, so a run can tell whether the
  * schedule it belongs to still exists.
@@ -207,23 +211,19 @@ const stopDigests = () => {
  * today, so the digest cannot be the job one of them forgets. The zone is
  * the digests' only input, and it rides in with the cron they ignore.
  */
-const startDigests = (timezone) => {
-    stopDigests();
-
-    // Filtered rather than stored as it comes. The two rules are fixed and
-    // valid, but scheduleJob still answers null for a spec it cannot compile -
-    // here that means a zone it will not take - and a null in this list makes
-    // the next stopDigests throw on `digest.cancel()`. That teardown is the
-    // shutdown's as much as every reschedule's, so a zone nobody can schedule
-    // would have taken the clean shutdown down with the digests.
-    digestJobs = DIGEST_KINDS.map(([kind, cron]) => schedule.scheduleJob(
+const startDigests = (timezone, register = schedule.scheduleJob) => {
+    // A refused spec is not a handle stopDigests can cancel. The restore
+    // caller additionally needs both jobs before it replaces anything.
+    return DIGEST_KINDS.map(([kind, cron]) => register(
         isValidTimezone(timezone) ? {rule: cron, tz: timezone} : cron,
         () => runDigest(kind, {timezone}).catch(err =>
             errorHandler(err, {fatal: false, context: `The scheduled ${kind} digest failed`}))))
         .filter(Boolean);
 };
 
-export const startTimer = (cron, timezone) => {
+export const startTimer = (cron, timezone, stage = null) => {
+    const requested = {cron, timezone};
+
     /*
      * An invalid cron means different things depending on what is running.
      * With a schedule up, refusing it and keeping the running one is the
@@ -239,12 +239,14 @@ export const startTimer = (cron, timezone) => {
         // answers null for a rule it cannot compile, and a null job is no
         // schedule at all - printing "keeping the running schedule" over one
         // was the least of it, since there was nothing to keep.
-        if (job) {
+        if (job && stage === null) {
             console.warn(`The cron "${cron}" is not valid; keeping the running schedule.`);
             // The digests still re-arm: they run on their own fixed rules,
             // and the refused cron must neither take the weekly summary down
             // nor keep it on the old timezone.
-            startDigests(timezone);
+            adoptedSchedule = undefined;
+            stopDigests();
+            digestJobs = startDigests(timezone);
             return;
         }
 
@@ -253,17 +255,12 @@ export const startTimer = (cron, timezone) => {
         cron = config.configDefaults.cron;
     }
 
-    // Before the assignment, not left to the caller. Every caller happens to
-    // stop first today, but the module holds exactly one job reference and
-    // overwriting it drops the only handle that could cancel what it replaced -
-    // node-schedule keeps firing it, so a changed cron would have run both
-    // schedules for the rest of the process.
-    stopTimer();
-
-    // After the stop, which cancels the previous pair along with the job -
-    // and on every path that leaves a schedule running, so a timezone change
-    // moves the digests with it.
-    startDigests(timezone);
+    // Ordinary start keeps its existing order. A restore stages the entire
+    // replacement before retiring the current jobs and their delayed run.
+    if (stage === null) {
+        stopTimer();
+        digestJobs = startDigests(timezone);
+    }
 
     /*
      * `{rule, tz}` rather than the bare expression whenever a zone is
@@ -310,13 +307,25 @@ export const startTimer = (cron, timezone) => {
      * been written, and so did the shutdown's own stopTimer, before it could
      * close the database or kill the running child.
      */
-    let scheduled = schedule.scheduleJob(spec(cron), run);
+    const register = stage ?? ((spec, callback) => schedule.scheduleJob(spec, callback));
+    let scheduled = register(spec(cron), run);
 
     if (!scheduled) {
         console.warn(`The cron "${cron}" cannot be scheduled; ` +
             `scheduling the default "${config.configDefaults.cron}" instead.`);
         cron = config.configDefaults.cron;
-        scheduled = schedule.scheduleJob(spec(cron), run);
+        scheduled = register(spec(cron), run);
+    }
+
+    if (stage !== null) {
+        if (!scheduled) return false;
+        const digests = startDigests(timezone, register);
+        if (digests.length !== DIGEST_KINDS.length) return false;
+
+        // No await while taking ownership: a candidate cannot fire before the
+        // old jobs have been canceled and the entire set is installed.
+        stopTimer();
+        digestJobs = digests;
     }
 
     // After the fallback has had its say, or /status goes on counting down to
@@ -330,6 +339,45 @@ export const startTimer = (cron, timezone) => {
     // null in the handle either way: `??` leaves the absence spelled the one
     // way the rest of this module reads it.
     job = scheduled ?? undefined;
+    adoptedSchedule = job ? requested : undefined;
+    return Boolean(job);
+};
+
+/**
+ * Applies a committed restore only when its requested schedule differs or
+ * any expected job is missing. A failed replacement leaves the previous
+ * working jobs and generation intact.
+ */
+export const reconcileRestoredTimer = (cron, timezone) => {
+    if (adoptedSchedule?.cron === cron && adoptedSchedule?.timezone === timezone
+        && job?.nextInvocation() && digestJobs.length === DIGEST_KINDS.length
+        && digestJobs.every(digest => digest.nextInvocation())) return true;
+
+    const staged = [];
+    const register = (spec, callback) => {
+        // scheduleJob() only returns the handle on success, but the locked
+        // node-schedule version can register a Job even if schedule() says
+        // false. Own the handle before asking so both failures can be cleaned up.
+        const candidate = new schedule.Job(callback);
+        staged.push(candidate);
+        if (candidate.schedule(spec)) return candidate;
+
+        candidate.cancel();
+        staged.pop();
+        return null;
+    };
+
+    let applied = false;
+    try {
+        applied = startTimer(cron, timezone, register);
+        return applied;
+    } catch (error) {
+        errorHandler(error, {fatal: false, context: "The restored schedule could not be applied"});
+        return false;
+    } finally {
+        if (!applied)
+            for (const candidate of staged) candidate.cancel();
+    }
 };
 
 /**
@@ -485,6 +533,7 @@ export const runTask = async (options = undefined) => {
 
 export const stopTimer = () => {
     generation++;
+    adoptedSchedule = undefined;
 
     for (const entry of pendingDelays) {
         clearTimeout(entry.id);
