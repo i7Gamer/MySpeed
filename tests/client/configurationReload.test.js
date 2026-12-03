@@ -19,7 +19,7 @@ afterEach(() => {
     window.HTMLInputElement.prototype.click = originalClick;
 });
 
-const mount = (ok) => {
+const mount = (ok, body = {key: "targets"}, status = ok ? 200 : 400) => {
     const calls = {reload: [], close: 0, requests: [], toasts: []};
     const location = {href: CURRENT_URL, reload: () => calls.reload.push(location.href)};
     // jsdom's Location is intentionally non-configurable. Keep its real DOM,
@@ -28,7 +28,7 @@ const mount = (ok) => {
         key === "location" ? location : Reflect.get(target, key, target)});
     globalThis.fetch = async (url, init) => {
         calls.requests.push({url: String(url), method: init.method, body: init.body});
-        return new Response(JSON.stringify({key: "targets"}), {status: ok ? 200 : 400});
+        return new Response(JSON.stringify(body), {status});
     };
     globalThis.FileReader = class {
         readAsText() { this.result = JSON.stringify({targets: [{id: 1, name: "Existing", download: 500}]}); this.onload(); }
@@ -70,4 +70,16 @@ describe("configuration replacement reloads all application providers", () => {
             });
         }
     }
+});
+
+it("says that settings were saved when only the restored schedule could not be applied", async () => {
+    const {container, calls} = mount(false, {committed: true, scheduleApplied: false}, 500);
+    const button = [...container.querySelectorAll("button")].find(element => element.textContent === "Import");
+    assert.ok(button);
+    click(button);
+    await settle();
+    assert.equal(calls.requests.length, 1);
+    assert.deepEqual(calls.toasts, [["Settings imported, but the schedule could not be updated.", "orange"]]);
+    assert.equal(calls.close, 0);
+    assert.deepEqual(calls.reload, []);
 });

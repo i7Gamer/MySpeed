@@ -117,6 +117,12 @@ app.get("/config", password(false),
 app.put("/config", password(false), previewReadOnly, importBody, async (req, res) => {
     const result = await config.importConfig(req.body);
 
+    if (result.committed) return res.status(500).json({
+        message: "Settings imported, but the schedule could not be updated.",
+        committed: true,
+        scheduleApplied: false
+    });
+
     // Naming the key where there is one to name. A restore is abandoned whole on
     // the first value it cannot read, so "Error importing config" on its own
     // left the operator holding a file that would not go back and every stored

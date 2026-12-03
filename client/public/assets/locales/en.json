@@ -190,6 +190,7 @@
     "tests_imported_partial": "Tests imported: {{imported}}, skipped: {{skipped}}",
     "import_test_error": "An error occurred while importing the tests",
     "import_config_error": "An error occurred while importing the configuration",
+    "import_config_schedule_pending": "Settings imported, but the schedule could not be updated.",
     "import_config_error_key": "Could not import the configuration: the stored value for \"{{key}}\" is not valid",
     "export": "Export",
     "import": "Import",

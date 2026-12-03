@@ -27,6 +27,7 @@ import { ALLOWED_PROTOCOLS } from '../util/safeUrl.js';
 import * as tokens from './tokens.js';
 import { mutateAdminEntities } from '../util/adminMutation.js';
 import { advanceAuthPolicy } from '../util/authPolicy.js';
+import { isShuttingDown } from '../util/speedtest.js';
 
 // Exported for the scheduler's fallback: an invalid stored cron at boot is
 // replaced by this default rather than by a silence with no schedule in it.
@@ -1112,15 +1113,10 @@ export const importConfig = (obj) => mutateAdminEntities(async () => {
         updates.push({key, value: validated.value});
     }
 
-    // Read before the write, so the scheduler is only rebuilt when the restore
-    // actually moves the schedule. Now that a default is written rather than
-    // skipped, every full backup carries a cron - and restarting on all of them
-    // tears down a working timer and starts a fresh one for no reason.
-    const storedCron = await getValue("cron");
-    const storedTimezone = await getValue("timezone");
-
+    const restoresSchedule = updates.some(({key}) => key === "cron" || key === "timezone");
+    let restoredSchedule;
     try {
-        await db.transaction(async (transaction) => {
+        restoredSchedule = await db.transaction(async (transaction) => {
             for (const {key, value} of updates)
                 await config.update({value}, {where: {key}, transaction});
 
@@ -1134,6 +1130,15 @@ export const importConfig = (obj) => mutateAdminEntities(async () => {
             if (targetRows.length > 0) await targetsModel.bulkCreate(targetRows, {transaction});
 
             if (tokenRows !== null) await tokens.replaceAll(tokenRows, transaction);
+
+            if (restoresSchedule) {
+                // Read the actual written pair in one query, including the
+                // setting a partial backup left alone. If the read fails,
+                // the restore rolls back with no schedule side effects.
+                const pair = await config.findAll({attributes: ["key", "value"],
+                    where: {key: ["cron", "timezone"]}, raw: true, transaction});
+                return Object.fromEntries(pair.map(({key, value}) => [key, value]));
+            }
         });
     } catch {
         return REFUSED;
@@ -1152,20 +1157,13 @@ export const importConfig = (obj) => mutateAdminEntities(async () => {
     if (updates.some((update) => update.key === "password")) destroyAllSessions();
     if (updates.some((update) => update.key === "passwordLevel")) advanceAuthPolicy();
 
-    // Restarting the scheduler is not something a transaction can roll back, so
-    // it only happens once the import has actually committed.
-    const cron = updates.find((update) => update.key === "cron");
-    const timezone = updates.find((update) => update.key === "timezone");
-
-    // The timezone counts too: an import that changes only that one leaves the
-    // running job compiled against the zone it replaced, and node-schedule has
-    // no way to be told about it other than being rebuilt. Compared against the
-    // stored value the same way the cron is, so an import that merely restates
-    // the current settings does not restart the schedule for nothing.
-    if ((cron && cron.value.toString() !== storedCron)
-        || (timezone && timezone.value.toString() !== storedTimezone)) {
-        timer.stopTimer();
-        timer.startTimer(await getValue("cron"), await getValue("timezone"));
+    // A successful row commit and an armed schedule are distinct outcomes.
+    // Apply synchronously from the snapshot while the restore still owns
+    // the mutation, and do not re-arm after shutdown has stopped the timer.
+    if (restoredSchedule && (isShuttingDown() || !timer.reconcileRestoredTimer(
+        restoredSchedule.cron ?? configDefaults.cron,
+        restoredSchedule.timezone ?? configDefaults.timezone))) {
+        return {ok: false, committed: true, scheduleApplied: false};
     }
 
     return {ok: true};
