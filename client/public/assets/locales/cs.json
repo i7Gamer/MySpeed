@@ -190,6 +190,7 @@
     "tests_imported_partial": "Importované testy: {{imported}}, přeskočené: {{skipped}}",
     "import_test_error": "Při importu testů došlo k chybě",
     "import_config_error": "Při importu konfigurace došlo k chybě",
+    "import_config_schedule_pending": "Nastavení bylo importováno, ale plán se nepodařilo aktualizovat.",
     "import_config_error_key": "Konfiguraci se nepodařilo importovat: uložená hodnota pro \"{{key}}\" není platná",
     "export": "Export",
     "import": "Import",

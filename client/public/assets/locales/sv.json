@@ -190,6 +190,7 @@
     "tests_imported_partial": "Importerade tester: {{imported}}, överhoppade: {{skipped}}",
     "import_test_error": "Ett fel uppstod när testerna importerades",
     "import_config_error": "Ett fel uppstod när konfigurationen importerades",
+    "import_config_schedule_pending": "Inställningarna har importerats, men schemat kunde inte uppdateras.",
     "import_config_error_key": "Konfigurationen kunde inte importeras: det sparade värdet för \"{{key}}\" är inte giltigt",
     "export": "Exportera",
     "import": "Importera",

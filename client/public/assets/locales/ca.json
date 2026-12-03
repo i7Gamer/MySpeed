@@ -190,6 +190,7 @@
     "tests_imported_partial": "Proves importades: {{imported}}, omeses: {{skipped}}",
     "import_test_error": "S'ha produït un error en importar les proves",
     "import_config_error": "S'ha produït un error en importar la configuració",
+    "import_config_schedule_pending": "S'ha importat la configuració, però no s'ha pogut actualitzar la programació.",
     "import_config_error_key": "No s'ha pogut importar la configuració: el valor desat per a «{{key}}» no és vàlid",
     "export": "Exporta",
     "import": "Importa",

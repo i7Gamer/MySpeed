@@ -190,6 +190,7 @@
     "tests_imported_partial": "Zaimportowane testy: {{imported}}, pominięte: {{skipped}}",
     "import_test_error": "Wystąpił błąd podczas importu testów",
     "import_config_error": "Wystąpił błąd podczas importu konfiguracji",
+    "import_config_schedule_pending": "Ustawienia zostały zaimportowane, ale nie udało się zaktualizować harmonogramu.",
     "import_config_error_key": "Nie udało się zaimportować konfiguracji: zapisana wartość dla „{{key}}” jest nieprawidłowa",
     "export": "Eksportuj",
     "import": "Importuj",

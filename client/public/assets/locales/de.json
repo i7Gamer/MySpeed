@@ -190,6 +190,7 @@
     "tests_imported_partial": "Importierte Tests: {{imported}}, übersprungen: {{skipped}}",
     "import_test_error": "Beim Importieren der Tests ist ein Fehler aufgetreten",
     "import_config_error": "Beim Importieren der Konfiguration ist ein Fehler aufgetreten",
+    "import_config_schedule_pending": "Die Einstellungen wurden importiert, aber der Zeitplan konnte nicht aktualisiert werden.",
     "import_config_error_key": "Die Konfiguration konnte nicht importiert werden: der gespeicherte Wert für \"{{key}}\" ist ungültig",
     "export": "Exportieren",
     "import": "Importieren",

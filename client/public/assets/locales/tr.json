@@ -190,6 +190,7 @@
     "tests_imported_partial": "{{imported}} test içe aktarıldı, {{skipped}} atlandı",
     "import_test_error": "Testler içe aktarılırken bir hata oluştu",
     "import_config_error": "Yapılandırma içe aktarılırken bir hata oluştu",
+    "import_config_schedule_pending": "Ayarlar içe aktarıldı, ancak plan güncellenemedi.",
     "import_config_error_key": "Yapılandırma içe aktarılamadı: \"{{key}}\" için kayıtlı değer geçerli değil",
     "export": "Dışa aktar",
     "import": "İçe aktar",

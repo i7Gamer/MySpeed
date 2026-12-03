@@ -190,6 +190,7 @@
     "tests_imported_partial": "Importerte tester: {{imported}}, hoppet over: {{skipped}}",
     "import_test_error": "Det oppstod en feil under import av testene",
     "import_config_error": "Det oppstod en feil under import av konfigurasjonen",
+    "import_config_schedule_pending": "Innstillingene er importert, men tidsplanen kunne ikke oppdateres.",
     "import_config_error_key": "Kunne ikke importere konfigurasjonen: den lagrede verdien for \"{{key}}\" er ikke gyldig",
     "export": "Eksporter",
     "import": "Importer",
