@@ -277,7 +277,7 @@ describe("what the round says when it ends", () => {
     it("asks the same question of the stored rows the keep-alive asks", () => {
         const outcome = bodyOf(source, "const roundOutcome");
 
-        assert.match(outcome, /failures > 0 \|\| await watchedFailureStands\(\)/,
+        assert.match(outcome, /failures > 0 \|\| await watchedFailureStands\(undefined, unconfirmed\)/,
             "the round's verdict and the keep-alive's can disagree about the same lines");
     });
 

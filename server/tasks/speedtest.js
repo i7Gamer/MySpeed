@@ -492,13 +492,18 @@ const memberName = (target) => {
 /** A round of two says "1 target" as often as it says "3 targets". */
 const counted = (count) => `${count} ${count === 1 ? "target" : "targets"}`;
 
+class UnconfirmedMeasurement extends Error {
+    constructor(cause) {
+        super("Measurement storage is unconfirmed", {cause});
+    }
+}
+
 /**
  * What a failure that escaped a member's own handler means for the round.
  *
- * Nothing is supposed to reach here: executeTarget handles every failure it can
- * describe. What it cannot handle is its own recording failing, which is the one
- * way in - a rejection out of the tests.create that writes the row saying the
- * test failed.
+ * The database can refuse a valid measurement or the row describing a failed
+ * probe. Both are local recording faults; only the latter is also evidence
+ * of a provider failure.
  *
  * Two answers, together because they are one judgement: whether the round can
  * still do anything useful, and what the operator is told about the member that
@@ -518,11 +523,11 @@ const counted = (count) => `${count} ${count === 1 ? "target" : "targets"}`;
  *        everything else that escapes executeTarget escaped its own recording.
  */
 export const memberFailure = (error, target, {escapes = 1, remaining = 0, reached = true} = {}) => {
-    const outage = outageFrom(error);
+    const outage = outageFrom(error instanceof UnconfirmedMeasurement ? error.cause : error);
     const abandoned = outage || escapes >= MAX_CONSECUTIVE_ESCAPES;
-    const opening = reached
-        ? `${memberName(target)} could not record its result`
-        : `${memberName(target)} could not be read before its run`;
+    const opening = error instanceof UnconfirmedMeasurement
+        ? `${memberName(target)} could not confirm its measured result was stored`
+        : reached ? `${memberName(target)} could not record its result` : `${memberName(target)} could not be read before its run`;
 
     if (!abandoned) return {
         abandoned: false,
@@ -614,11 +619,13 @@ export const staleMemberReason = (fresh, named) => {
  * that could not even record its failure is a failure this round knows about
  * and the stored rows do not.
  */
-const roundOutcome = async (failures, members) => ({
-    failed: failures > 0 || await watchedFailureStands(),
-    failures,
-    members
-});
+const roundOutcome = async (failures, members, unconfirmed) => {
+    // A previous row cannot speak for a watched member we just measured but
+    // could not confirm saving. Other watched failures still take precedence.
+    const failed = failures > 0 || await watchedFailureStands(undefined, unconfirmed);
+    if (!failed && unconfirmed.size > 0) return null;
+    return {failed, failures, members};
+};
 
 /**
  * How long the verdict read may keep the run latch.
@@ -786,6 +793,7 @@ const executeRound = async (type, targetId) => {
     // completion event reports. Only the watched ones: a diagnostic box with
     // alerts off fails without telling anybody, per member and per round alike.
     let roundFailures = 0;
+    const unconfirmed = new Set();
 
     try {
         for (const [index, target] of members.entries()) {
@@ -937,11 +945,12 @@ const executeRound = async (type, targetId) => {
                  * them.
                  */
                 if (index < members.length - 1) await settleLine();
-            } catch (error) {
+            } catch (failure) {
                 // As far as this member got: a guard that could not read the
                 // table has no fresh row to name, and the snapshot is what it
                 // was working from.
                 const member = fresh ?? target;
+                const uncertain = failure instanceof UnconfirmedMeasurement;
 
                 // A member that could not even record its failure has still
                 // failed - the round's completion must not read as clean
@@ -949,7 +958,9 @@ const executeRound = async (type, targetId) => {
                 // only a member that ran: a guard that could not be read says
                 // nothing about the line, and the stored rows - which
                 // roundOutcome reads either way - are what still speak for it.
-                if (reached && member.alerts) roundFailures++;
+                if (uncertain) {
+                    if (member.alerts) unconfirmed.add(member.id);
+                } else if (reached && member.alerts) roundFailures++;
 
                 // Counted whichever it was, because this counts consecutive
                 // members that could not touch the database at all, and a
@@ -957,12 +968,18 @@ const executeRound = async (type, targetId) => {
                 // that cannot be written.
                 escapes++;
 
-                const {abandoned, context} = memberFailure(error, member,
+                const {abandoned, context} = memberFailure(failure, member,
                     {escapes, remaining: members.length - index - 1, reached});
 
+                // The wrapper marks the outcome, but the real error carries
+                // the driver code, rule/column and stack used by the log.
+                const error = uncertain ? failure.cause : failure;
                 errorHandler(error, {fatal: false, context});
 
                 if (abandoned) break;
+                // An unconfirmed save still consumed the line's bandwidth.
+                if (uncertain && index < members.length - 1)
+                    await settleLine();
             }
         }
     } finally {
@@ -987,7 +1004,7 @@ const executeRound = async (type, targetId) => {
         // but must never wedge it - see OUTCOME_READ_TIMEOUT_MS.
         const outcome = announce
             ? await Promise.race([
-                roundOutcome(roundFailures, members.length).catch(err => {
+                roundOutcome(roundFailures, members.length, unconfirmed).catch(err => {
                     console.error(`Could not read the round's outcome: ${toErrorMessage(err)}`);
                     return null;
                 }),
@@ -1058,10 +1075,9 @@ export const isPrimaryMember = async (target) => {
  * The same question, answered from the last read when the table cannot be read
  * now.
  *
- * The notification payload is built after the row is already committed, so a
- * rejection here would land in executeTarget's catch - whose first act is to
- * measure the whole member again and write a second row for one scheduled
- * test. So it degrades rather than throws.
+ * The notification payload is built after the row is committed. A placement
+ * lookup failure should not suppress that row's notification, so use the last
+ * known placement rather than throwing.
  *
  * What it degrades *to* is the point. `true` is not a shrug: it is the claim
  * "this member owns the base MQTT topic", and a secondary making it publishes
@@ -1123,6 +1139,7 @@ export const streakKeys = async (target) => describeStreak(await tests.failureSt
 
 const executeTarget = async (target, type, retried = false) => {
     const mode = target.provider === "preview" ? "preview" : target.provider;
+    let phase = "acquiring";
 
     try {
         let test;
@@ -1184,6 +1201,9 @@ const executeTarget = async (target, type, retried = false) => {
         if (impossible)
             throw new Error(`${mode} reported an impossible ${impossible}: ${{ping, download, upload}[impossible]}`);
 
+        // Only acquisition and required-figure validation can justify another
+        // probe. A local error beyond this boundary says nothing about the ISP.
+        phase = "measured";
         const serverId = test.serverId;
 
         // The nullable figures, settled once for everything downstream. The row
@@ -1208,12 +1228,8 @@ const executeTarget = async (target, type, retried = false) => {
          * the test becomes its own previous, the edge the storm rule fires on
          * is never crossed, and the feature is silent with nothing saying so.
          *
-         * Degraded rather than thrown, the reasoning wasPrimaryMember states
-         * verbatim: this sits inside a try whose catch measures the whole
-         * member again and writes a second row. A database that could not
-         * answer a question about the median would otherwise turn a perfectly
-         * good measurement into a recorded failure and a failure notification -
-         * the exact escape #875's guard above is careful not to open.
+         * A missing median is not a missing measurement: log the read error
+         * but still try to store the provider's valid result.
          */
         const baseline = await baselineKeys(target, {download, upload}).catch((err) => {
             console.error(`Could not judge ${memberName(target)} against its baseline: ${toErrorMessage(err)}`);
@@ -1242,6 +1258,7 @@ const executeTarget = async (target, type, retried = false) => {
             resultId, jitter, serverName, serverHost, serverLocation,
             packetLoss, downloadLatency, uploadLatency,
             isp, externalIp, provider, bytesDownloaded, bytesUploaded});
+        phase = "recorded";
         console.log(`Test #${testResult.id}${target.name ? ` (${target.name})` : ""} was executed successfully in ${time}s. 🏓 ${ping} (±${jitter ?? 'N/A'}) ⬇ ${download}️ ⬆ ${upload}️`);
         // Awaited, so the write is inside the round the shutdown waits for; still
         // contained, so a failed recommendation cannot fail the test it follows.
@@ -1321,6 +1338,14 @@ const executeTarget = async (target, type, retried = false) => {
         // that failed once and then measured reports the measurement.
         return {failed: false};
     } catch (e) {
+        // An insert can commit and still lose its acknowledgement. Neither
+        // repeat the INSERT without a stable receipt nor remeasure the line.
+        if (phase === "measured") throw new UnconfirmedMeasurement(e);
+        if (phase === "recorded") {
+            errorHandler(e, {fatal: false, context: `${memberName(target)} was recorded but its follow-up failed`});
+            return {failed: false};
+        }
+
         console.error(e);
 
         // A thrown string or a plain object has no `message`, and storing
