@@ -31,11 +31,9 @@ export class RequestError extends Error {
  * The prefix is worked out from where this module itself was loaded, so nothing
  * here has to be configured or rebuilt per deployment. BasePath.js says how.
  */
-const getApiRoot = () => {
-    if (readStored("currentNode") !== null && readStored("currentNode") !== "0") {
-        return withBasePath("/api/nodes/" + readStored("currentNode"));
-    } else return withBasePath("/api");
-}
+export const getApiRoot = (node = readStored("currentNode")) =>
+    node === null || node === "0" || node === 0
+        ? withBasePath("/api") : withBasePath("/api/nodes/" + node);
 
 /**
  * A fetch that cannot outlive REQUEST_TIMEOUT.
@@ -159,10 +157,12 @@ export const baseRequest = async (path, method = "GET", body = {}, headers = {})
 // it a stalled connection, or a proxied node that accepted and then went quiet,
 // hung the fetch forever with nothing said on screen. `options` is timedFetch's:
 // the config load passes {reportsExpiry: false} because it handles its own 401.
-export const request = async (path, method = "GET", body = {}, headers = {}, options = {}) =>
-    timedFetch(getApiRoot() + path, {
+export const request = async (path, method = "GET", body = {}, headers = {}, {
+    apiRoot = getApiRoot(), encodedBody, cache, ...options
+} = {}) => timedFetch(apiRoot + path, {
         headers: {...getHeaders(), ...headers}, method,
-        body: method !== "GET" ? JSON.stringify(body) : undefined
+        ...(cache && {cache}),
+        body: method !== "GET" ? encodedBody ?? JSON.stringify(body) : undefined
     }, options);
 
 /**

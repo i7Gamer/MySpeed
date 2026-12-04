@@ -7,6 +7,8 @@ import { streamCsv, streamJsonArray } from '../util/exportStream.js';
 import { IMPORT_BODY_LIMIT } from '../util/backupPolicy.js';
 
 const app = express.Router();
+const HISTORY_IMPORT_HEADER = "X-MySpeed-History-Import";
+const HISTORY_IMPORT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
 // The size policy - the import limit, the large-body list, the backup export
 // paths and their predicates - lives in util/backupPolicy.js, because the node
@@ -66,11 +68,31 @@ app.get("/tests/history/csv", password(false), noRawHistoryOnDemo, async (req, r
 });
 
 app.delete("/tests/history", password(false), previewReadOnly, async (req, res) => {
-    let result = await tests.deleteTests();
-    res.status(result ? 200 : 500).json({message: result ? "Tests deleted" : "Error deleting tests"});
+    if (!await tests.deleteTests())
+        return res.status(409).json({message: "Wait for the current history operation to finish"});
+    res.json({message: "Tests deleted"});
+});
+
+app.get("/tests/history/import/:id", password(false), noRawHistoryOnDemo, async (req, res) => {
+    if (!HISTORY_IMPORT_ID.test(req.params.id)) return res.status(400).json({message: "Invalid import ID"});
+    res.set("Cache-Control", "no-store").json(await tests.historyImportStatus(req.params.id));
+});
+
+// Separate from the legacy PUT, whose handler on an older node would
+// accept the body while silently ignoring a retry key.
+app.put("/tests/history/import", password(false), previewReadOnly, importBody, async (req, res) => {
+    const id = req.get(HISTORY_IMPORT_HEADER);
+    if (!HISTORY_IMPORT_ID.test(id) || !Array.isArray(req.body))
+        return res.status(400).json({message: "Invalid import ID or history"});
+    const result = await tests.restoreHistory(req.body, id);
+    if (result.state === "mismatch") return res.status(409).json({message: "The import ID is for a different file"});
+    if (result.state !== "complete") return res.status(202).json(result);
+    return res.status(result.total && !result.imported ? 422 : 200).json(result);
 });
 
 app.put("/tests/history", password(false), previewReadOnly, importBody, async (req, res) => {
+    if (req.get(HISTORY_IMPORT_HEADER) !== undefined)
+        return res.status(400).json({message: "Keyed restores must use the history import endpoint"});
     const {ok, imported, skipped} = await tests.importTests(req.body);
 
     // The counts travel with the message. A file that was half refused answered

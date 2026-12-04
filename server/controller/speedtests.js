@@ -1,5 +1,7 @@
+import { createHash } from 'node:crypto';
 import tests from '../models/Speedtests.js';
-import { Op } from 'sequelize';
+import historyImports from '../models/HistoryImport.js';
+import { Op, UniqueConstraintError, ValidationError } from 'sequelize';
 import { columnsOf, STATISTICS_COLUMNS, StatisticsColumns, statisticsOver } from '../util/statistics.js';
 import { resolveLimits } from '../util/targetLimits.js';
 import { previousRange, shiftedRange, truncateToElapsed } from '../util/dateRange.js';
@@ -422,13 +424,24 @@ export const countFailuresSince = async (since, targetIds = undefined) => {
     });
 };
 
+const activeHistoryImports = new Map();
+let clearingHistory = false;
+
 export const deleteTests = async () => {
-    await db.transaction(async transaction => {
-        await tests.destroy({where: {}, transaction});
-        // The log describes this history, so both deletes commit together.
-        await connectionChanges.removeAll(transaction);
-    });
-    return true;
+    if (clearingHistory || activeHistoryImports.size) return false;
+    clearingHistory = true;
+    try {
+        await db.transaction(async transaction => {
+            await tests.destroy({where: {}, transaction});
+            // The log and restore receipts describe this history, so clear
+            // them with the data, not separately before/after the commit.
+            await connectionChanges.removeAll(transaction);
+            await historyImports.destroy({where: {}, transaction});
+        });
+        return true;
+    } finally {
+        clearingHistory = false;
+    }
 }
 
 /**
@@ -467,15 +480,13 @@ export const deleteTests = async () => {
  * row against 22, because the commits stop being amortised - while still
  * turning the loop once per chunk, roughly every 22ms.
  *
- * The cost of the change is that the file is no longer written all-or-nothing.
- * It never was, in the way that matters: the counts below already report a
- * partly-usable file as partly imported, and the comment above the transaction
- * called it a speed measure rather than an atomicity one. What is genuinely
- * given up is that a crash mid-import now leaves the rows already committed -
- * and the crash this most often was, the healthcheck killing a frozen
- * container, is the thing being fixed.
+ * A crash leaves completed chunks on disk. For a keyed restore the receipt
+ * marks those chunks in the very same transactions, so a retry starts at the
+ * first source row not yet handled rather than re-appending the earlier rows.
  */
 const IMPORT_CHUNK_ROWS = 1000;
+const MYSQL_ROW_DATA_ERRORS = new Set(["ER_DATA_TOO_LONG", "ER_TRUNCATED_WRONG_VALUE", "ER_WARN_DATA_OUT_OF_RANGE"]);
+const isRowDataError = error => error instanceof ValidationError || MYSQL_ROW_DATA_ERRORS.has(error.original?.code);
 
 /**
  * One chunk, in one transaction, with the tolerance the row-by-row write had.
@@ -495,14 +506,26 @@ const IMPORT_CHUNK_ROWS = 1000;
  * What it was standing in for is that list, and the coupling is pinned by
  * historyImport.test.js rather than paid for on every row.
  */
-const writeImportBatch = async (rows) => {
+const writeImportBatch = async (rows, checkpoint) => {
+    let rowInsertRefused = false;
     try {
         await db.transaction(async (transaction) => {
-            await tests.bulkCreate(rows, {transaction});
+            if (rows.length) {
+                try {
+                    await tests.bulkCreate(rows, {transaction});
+                } catch (error) {
+                    rowInsertRefused = true;
+                    throw error;
+                }
+            }
+            await checkpoint?.(rows.length, transaction);
         });
 
         return {imported: rows.length, skipped: 0};
-    } catch {
+    } catch (error) {
+        // A failed checkpoint or an uncertain COMMIT is not a bad source row.
+        // Let the caller recover from the persisted receipt, not a second write.
+        if (!rowInsertRefused) throw error;
         let imported = 0;
         let skipped = 0;
 
@@ -512,17 +535,21 @@ const writeImportBatch = async (rows) => {
                     await tests.create(row, {transaction});
                     imported++;
                 } catch (e) {
+                    // Operational errors are safe to retry, not a reason to
+                    // checkpoint a source row as permanently skipped.
+                    if (checkpoint && !isRowDataError(e)) throw e;
                     skipped++;
                     console.error(`Could not import the speedtest from ${row.created}: ${e.message}`);
                 }
             }
+            await checkpoint?.(imported, transaction);
         });
 
         return {imported, skipped};
     }
 };
 
-export const importTests = async (data) => {
+export const importTests = async (data, receipt = null) => {
     // The same shape a run answers with. As a bare `false` the route's
     // `{ok, imported, skipped}` came back all undefined, so the counts it
     // deliberately sends - "the counts travel with the message" - were dropped
@@ -537,32 +564,45 @@ export const importTests = async (data) => {
     // that follows a cron tick, or an import that is retried.
     const local = await targetsController.readTargetIndex();
 
-    let imported = 0;
-    let skipped = 0;
+    let processed = receipt?.processed ?? 0;
+    let imported = receipt?.imported ?? 0;
+    let skipped = processed - imported;
 
     const batch = [];
 
-    const flush = async () => {
-        if (batch.length === 0) return;
+    const flush = async (through) => {
+        if (through === processed || (!receipt && batch.length === 0)) return;
 
-        const written = await writeImportBatch(batch.splice(0, batch.length));
+        const checkpoint = receipt && (async (inserted, transaction) => {
+            const [updated] = await historyImports.update({processed: through, imported: imported + inserted}, {
+                where: {id: receipt.id, fingerprint: receipt.fingerprint, processed},
+                transaction
+            });
+            // In another process a retry may have committed this offset since
+            // it was read. Roll back our inserts, never count both writers.
+            if (updated !== 1) throw new Error("The history restore checkpoint has changed");
+        });
+        const written = await writeImportBatch(batch.splice(0, batch.length), checkpoint);
         imported += written.imported;
         skipped += written.skipped;
+        processed = through;
 
         // The one place this whole loop gives the event loop a turn - see
         // IMPORT_CHUNK_ROWS for why it is here and not inside the transaction.
         await new Promise((resolve) => setImmediate(resolve));
     };
 
-    for (let entry of data) {
+    for (let index = processed; index < data.length; index++) {
+        // Progress is over source positions, including rows rejected by
+        // validation. Thus checkpoint counters remain meaningful on retry.
+        if (receipt ? index - processed === IMPORT_CHUNK_ROWS : batch.length === IMPORT_CHUNK_ROWS)
+            await flush(index);
+        const entry = data[index];
         // Before the two deletes below, which read through `entry`: a null
         // element threw a TypeError out of the import rather than being
         // skipped, and the transaction wrapping it then rolled back every good
         // row already written. One hole in a backup restored nothing.
         if (entry === null || typeof entry !== "object") { skipped++; continue; }
-
-        if (entry.error === null) delete entry.error;
-        if (entry.resultId === null) delete entry.resultId;
 
         if (!["custom", "auto"].includes(entry.type)) { skipped++; continue; }
         if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(entry.created)) { skipped++; continue; }
@@ -619,6 +659,8 @@ export const importTests = async (data) => {
         // backup, and the restore then silently discards exactly the
         // overlapping week. Left to the database, nothing collides.
         const {id, targetId, targetName, ...row} = entry;
+        if (row.error === null) delete row.error;
+        if (row.resultId === null) delete row.resultId;
 
         // The JSON export writes the hop table as the array the API answers,
         // and bulkCreate would hand that array to a TEXT column as whatever
@@ -661,10 +703,9 @@ export const importTests = async (data) => {
         row.targetId = targetsController.importedTargetId(entry, local);
 
         batch.push(row);
-        if (batch.length >= IMPORT_CHUNK_ROWS) await flush();
     }
 
-    await flush();
+    await flush(data.length);
 
     if (skipped > 0) console.warn(`Skipped ${skipped} unusable row(s) while importing ${data.length}`);
 
@@ -678,6 +719,47 @@ export const importTests = async (data) => {
         skipped
     };
 }
+
+const historyImportResult = (receipt, active) => receipt
+    ? {
+        state: receipt.processed === receipt.total ? "complete" : active ? "running" : "paused",
+        total: receipt.total,
+        imported: receipt.imported,
+        skipped: receipt.processed - receipt.imported
+    }
+    : {state: active ? "running" : "not-started"};
+
+export const historyImportStatus = async (id) =>
+    historyImportResult(await historyImports.findByPk(id), activeHistoryImports.has(id));
+
+export const restoreHistory = async (data, id) => {
+    const fingerprint = createHash("sha256").update(JSON.stringify(data)).digest("hex");
+    if (activeHistoryImports.has(id)) {
+        return activeHistoryImports.get(id) === fingerprint
+            ? historyImportStatus(id) : {state: "mismatch"};
+    }
+    if (clearingHistory) return {state: "paused"};
+
+    activeHistoryImports.set(id, fingerprint);
+    try {
+        let receipt = await historyImports.findByPk(id);
+        if (!receipt) {
+            try {
+                await historyImports.create({id, fingerprint, total: data.length});
+            } catch (error) {
+                if (!(error instanceof UniqueConstraintError)) throw error;
+            }
+            receipt = await historyImports.findByPk(id);
+        }
+        if (receipt.fingerprint !== fingerprint) return {state: "mismatch"};
+        if (receipt.processed === receipt.total) return historyImportResult(receipt, false);
+
+        const {imported, skipped} = await importTests(data, receipt);
+        return {state: "complete", total: receipt.total, imported, skipped};
+    } finally {
+        activeHistoryImports.delete(id);
+    }
+};
 
 /**
  * The `where` fragment that narrows a read to one target, to several, or to no

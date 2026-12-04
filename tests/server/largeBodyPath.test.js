@@ -25,6 +25,8 @@ describe("isLargeBodyPath", () => {
      */
     it("matches the node-proxied form the client actually sends", () => {
         assert.equal(isLargeBodyPath("/api/nodes/1/storage/tests/history"), true);
+        assert.equal(isLargeBodyPath("/api/nodes/1/storage/tests/history/import"), true);
+        assert.equal(isLargeBodyPath("/api/nodes/1/storage/tests/history/import/status"), false);
         assert.equal(isLargeBodyPath("/api/nodes/42/storage/config"), true);
         assert.equal(isLargeBodyPath("/api/nodes/abc-def/storage/config"), true);
     });

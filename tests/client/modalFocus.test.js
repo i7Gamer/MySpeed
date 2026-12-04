@@ -320,15 +320,15 @@ describe("the overlays announce themselves and hold focus", () => {
     });
 
     /**
-     * The alert opens on its primary button rather than on whatever the markup
-     * happens to put first - which is the close X, and Enter on that resolves
-     * the alert with null. A confirmation would answer Enter by cancelling.
+     * Ordinary alerts open on their primary button, not whatever comes first
+     * in the markup. A hard-to-undo confirmation may instead name its footer
+     * decline button, as verified by the rendered restore dialog tests.
      */
-    it("opens an alert on the button that answers it", () => {
+    it("opens an alert on a named footer action", () => {
         const source = read("common/contexts/Alert/AlertContext.jsx");
 
-        assert.match(source, /initialFocus:\s*submitRef/,
-            "the alert takes focus on whatever comes first, which is the close X");
+        assert.match(source, /initialFocus:\s*(?:cancelByDefault\s*\?\s*cancelRef\s*:\s*)?submitRef\b/,
+            "the alert no longer names its initial action or makes ordinary alerts decline by default");
         // Order-independent: the type attribute is stated first on every button
         // in this file, so the ref is not the tag's opening token.
         assert.match(source, /<button[^>]*\bref=\{submitRef}/,

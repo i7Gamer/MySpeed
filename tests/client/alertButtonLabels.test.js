@@ -47,3 +47,15 @@ describe("an alert's fallback buttons", () => {
         for (const label of buttonsOf("confirm")) assert.notEqual(["OK", "Cancel"].includes(label), true);
     });
 });
+
+it("keeps ordinary confirm alerts on their existing primary choice", () => {
+    const OrdinaryConfirm = () => {
+        const {openConfirm} = useAlert();
+        return createElement("button", {onClick: () => openConfirm("Title", "Body")}, "open");
+    };
+    const {container} = render(createElement(AlertProvider, null, createElement(OrdinaryConfirm)));
+    click(container.querySelector("button"));
+    const dialog = window.document.querySelector(".dialog");
+    assert.equal(dialog.getAttribute("aria-describedby"), null);
+    assert.equal(window.document.activeElement, dialog.querySelector(".dialog-buttons .dialog-btn:last-child"));
+});

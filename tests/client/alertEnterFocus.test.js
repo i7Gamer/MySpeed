@@ -37,14 +37,14 @@ const handlerWith = (closure) => {
  * Enter on it into a second click. A stub whose areaRef carries no `contains`
  * cannot tell those two apart, so it passes for either rule.
  */
-const openAlert = ({disableClose = false, inside = []} = {}) => {
+const openAlert = ({disableClose = false, inside = [], type, defaultToCancel} = {}) => {
     const closed = [];
     const areaRef = {current: {contains: (node) => inside.includes(node)}};
 
     const press = handlerWith({
         isTopmostOverlay: () => true,
         areaRef,
-        alert: {disableClose},
+        alert: {disableClose, type, defaultToCancel},
         close: () => closed.push("closed"),
         handleSubmit: () => closed.push("submitted")
     });
@@ -219,5 +219,26 @@ describe("Escape is left as it was", () => {
         press(keyPress("Escape"));
 
         assert.deepEqual(closed, []);
+    });
+});
+
+describe("Enter outside any action button in a confirmation that opts in to cancel", () => {
+    it("declines instead of submitting from the dialog body or an underlying trigger", () => {
+        for (const target of [{tagName: "DIV"}, triggerButton]) {
+            const {press, closed} = openAlert({type: "confirm", defaultToCancel: true});
+            const event = keyPress("Enter", target);
+            press(event);
+            assert.deepEqual(closed, ["closed"]);
+            assert.equal(event.defaultPrevented, true);
+        }
+    });
+
+    it("still lets the button act when the reader deliberately focuses the confirmation action", () => {
+        const confirmButton = {tagName: "BUTTON"};
+        const {press, closed} = openAlert({type: "confirm", defaultToCancel: true, inside: [confirmButton]});
+        const event = keyPress("Enter", confirmButton);
+        press(event);
+        assert.deepEqual(closed, [], "the browser, not the global fallback, activates the focused button");
+        assert.equal(event.defaultPrevented, false);
     });
 });

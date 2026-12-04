@@ -20,7 +20,7 @@ export const IMPORT_BODY_LIMIT_BYTES = IMPORT_BODY_LIMIT_MB * 1024 * 1024;
 
 export const IMPORT_BODY_LIMIT = `${IMPORT_BODY_LIMIT_MB}mb`;
 
-export const LARGE_BODY_PATHS = ["/api/storage/tests/history", "/api/storage/config"];
+export const LARGE_BODY_PATHS = ["/api/storage/tests/history", "/api/storage/tests/history/import", "/api/storage/config"];
 
 /**
  * The reads that answer with a whole backup, which is the import's size in the
