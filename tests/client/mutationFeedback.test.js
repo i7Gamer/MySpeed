@@ -38,17 +38,7 @@ const CHECKED_WRITES = [
             [/assertOk\(await postRequest\("\/speedtests\/pause"/, "the pause request is not checked"]
         ]
     },
-    {
-        file: "common/components/FrequencyDialog/FrequencyDialog.jsx",
-        patterns: [
-            [/assertOk\(await patchRequest\("\/config\/cron"/, "the cron write is not checked"],
-            [/assertOk\(await patchRequest\("\/config\/scheduleOffset"/, "the offset write is not checked"],
-            // A failed second write leaves the first applied; the config has
-            // to resync either way or the dialog shows a schedule that is no
-            // longer stored.
-            [/finally[\s\S]{0,200}reloadConfig\(\)/, "a partial save does not resync the config"]
-        ]
-    },
+    // frequencySave.test.js exercises both FrequencyDialog writes and the reload in a mounted dialog.
     {
         file: "common/components/IntegrationDialog/IntegrationDialog.jsx",
         patterns: [

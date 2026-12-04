@@ -1,9 +1,10 @@
 import React, {useState, useContext, useMemo} from "react";
 import {Dialog, DialogHeader, DialogBody, DialogFooter} from "@/common/contexts/Dialog";
 import {FontAwesomeIcon} from "@fortawesome/react-fontawesome";
-import {faCheck, faQuestionCircle, faBolt, faGauge, faClock, faLeaf, faSeedling, faChevronDown} from "@fortawesome/free-solid-svg-icons";
+import {faCheck, faExclamationTriangle, faQuestionCircle, faBolt, faGauge, faClock, faLeaf, faSeedling, faChevronDown} from "@fortawesome/free-solid-svg-icons";
 import {t} from "i18next";
-import {assertOk, patchRequest, RequestError} from "@/common/utils/RequestUtil";
+import {assertOk, request, RequestError} from "@/common/utils/RequestUtil";
+import {readStored} from "@/common/utils/Storage";
 import {ConfigContext} from "@/common/contexts/Config";
 import {ToastNotificationContext} from "@/common/contexts/ToastNotification";
 import {PreferencesContext} from "@/common/contexts/Preferences";
@@ -111,16 +112,22 @@ export const FrequencyDialog = ({open, onClose}) => {
         const cronValue = selected === "custom" ? customCron : PRESETS.find(p => p.id === selected)?.cron;
         if (!cronValue || !isCronValid(cronValue)) return;
 
+        // A selection change while the cron response is pending must not
+        // send its offset to another instance. Null explicitly means local.
+        const options = {node: readStored("currentNode") ?? null};
         setSaving(true);
         try {
-            // Two writes, checked one by one: the cron landing while the offset
-            // bounced used to report the whole save as unsaved - over a
-            // schedule that had in fact changed.
-            await assertOk(await patchRequest("/config/cron", {value: cronValue}), "cron");
-            await assertOk(await patchRequest("/config/scheduleOffset",
-                {value: scheduleOffset ? "true" : "false"}), "scheduleOffset");
+            const cron = await request("/config/cron", "PATCH", {value: cronValue}, {}, options);
+            // A committed cron still leaves the offset to save. Keep the
+            // original response for assertOk to surface any other refusal.
+            const refusal = cron.ok ? null : await cron.clone().json().catch(() => null);
+            const schedulePending = refusal?.committed === true && refusal.scheduleApplied === false;
+            if (!schedulePending) await assertOk(cron, "cron");
+            await assertOk(await request("/config/scheduleOffset", "PATCH",
+                {value: scheduleOffset ? "true" : "false"}, {}, options), "scheduleOffset");
 
-            updateToast(t("dropdown.changes_applied"), "green", faCheck);
+            if (schedulePending) updateToast(t("update.frequency_schedule_pending"), "orange", faExclamationTriangle);
+            else updateToast(t("dropdown.changes_applied"), "green", faCheck);
             close();
         } catch (e) {
             updateToast(e instanceof RequestError ? e.message : t("dropdown.changes_unsaved"), "red");

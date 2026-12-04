@@ -6,6 +6,7 @@ import { CronExpressionParser } from "cron-parser";
 import { create as createSpeedtest } from './speedtest.js';
 import { runDigest } from './digestReport.js';
 import { isQuietHour } from '../util/quietHours.js';
+import { isShuttingDown } from '../util/speedtest.js';
 import { serverZone, zoneFromName } from '../util/timezone.js';
 import errorHandler from "../util/errorHandler.js";
 
@@ -50,6 +51,7 @@ export const CRON_OPTIONS = {alias: true, allowSevenAsSunday: true};
 
 let job;
 let currentCron;
+let scheduleAttempted = false;
 
 /**
  * The zone the running schedule was built in, as its stored name.
@@ -222,6 +224,8 @@ const startDigests = (timezone, register = schedule.scheduleJob) => {
 };
 
 export const startTimer = (cron, timezone, stage = null) => {
+    if (isShuttingDown()) return false;
+    scheduleAttempted = true;
     const requested = {cron, timezone};
 
     /*
@@ -349,6 +353,7 @@ export const startTimer = (cron, timezone, stage = null) => {
  * working jobs and generation intact.
  */
 export const reconcileRestoredTimer = (cron, timezone) => {
+    if (isShuttingDown()) return false;
     if (adoptedSchedule?.cron === cron && adoptedSchedule?.timezone === timezone
         && job?.nextInvocation() && digestJobs.length === DIGEST_KINDS.length
         && digestJobs.every(digest => digest.nextInvocation())) return true;
@@ -407,16 +412,19 @@ const MAX_QUIET_OCCURRENCES = 1500;
  * test that never happened, then silently reset to the next - all night, with
  * nothing saying why.
  */
-export const nextRun = (cron = currentCron, quietHours = null, timezone = currentTimezone) => {
+export const nextRun = (cron = currentCron, quietHours = null, timezone = currentTimezone,
+    {quietTimezone = timezone, after} = {}) => {
     if (!cron || !isValidCron(cron, CRON_OPTIONS)) return null;
 
     try {
         // The same zone the job itself was scheduled in, or this announces a
         // different moment from the one that will happen - and the countdown on
         // the status bar is built from exactly this answer.
-        const schedule = CronExpressionParser.parse(cron,
-            isValidTimezone(timezone) ? {tz: timezone} : undefined);
-        const zone = zoneFromName(timezone);
+        const schedule = CronExpressionParser.parse(cron, {
+            tz: isValidTimezone(timezone) ? timezone : undefined,
+            currentDate: after
+        });
+        const zone = zoneFromName(quietTimezone);
 
         for (let stepped = 0; stepped < MAX_QUIET_OCCURRENCES; stepped++) {
             const occurrence = schedule.next().toDate();
@@ -431,6 +439,19 @@ export const nextRun = (cron = currentCron, quietHours = null, timezone = curren
     }
 };
 
+// A failed replacement may leave the old clock/rule armed alongside the new
+// stored window. The next scheduled occurrence comes from the live job; the
+// window still uses the committed zone, just as runTask does at execution.
+export const nextScheduledRun = ({cron, timezone, quietHoursStart: start, quietHoursEnd: end}) => {
+    if (isShuttingDown()) return null;
+    const quietHours = {start, end};
+    const invocation = job?.nextInvocation();
+    if (!invocation) return scheduleAttempted ? null : nextRun(cron, quietHours, timezone);
+    const due = new Date(invocation.getTime());
+    if (!isQuietHour(due, start, end, zoneFromName(timezone))) return due.toISOString();
+    return nextRun(currentCron, quietHours, currentTimezone, {quietTimezone: timezone, after: due});
+};
+
 /**
  * Whether now falls inside the daily window the operator set aside.
  *
@@ -443,13 +464,10 @@ export const nextRun = (cron = currentCron, quietHours = null, timezone = curren
  * (this file imports the round's create), which is safe because both sides
  * only call across it at runtime, never while the modules are still loading.
  */
-export const withinQuietHours = async () => isQuietHour(new Date(),
-    await config.getValue("quietHoursStart"), await config.getValue("quietHoursEnd"),
-    // Read fresh alongside the window, not taken from currentTimezone: the two
-    // are always changed together (a timezone change restarts the schedule), and
-    // reading the same source as the window keeps them from disagreeing if that
-    // ever stops being true.
-    zoneFromName(await config.getValue("timezone")));
+export const withinQuietHours = async () => {
+    const {quietHoursStart, quietHoursEnd, timezone} = await config.readScheduleConfig();
+    return isQuietHour(new Date(), quietHoursStart, quietHoursEnd, zoneFromName(timezone));
+};
 
 // `options` is unpacked inside the body rather than destructured in the
 // signature, for the reason tasks/speedtest.js's create() gives: the suite
@@ -472,8 +490,8 @@ export const runTask = async (options = undefined) => {
 
     // Captured before the first await, so a teardown during any of the config
     // reads or the delay counts against this run. It has to precede the quiet
-    // hours check below rather than follow it: that check awaits two config
-    // reads of its own, and a schedule replaced while they were in flight would
+    // hours check below rather than follow it: a schedule replaced while the
+    // config read is in flight would
     // otherwise be captured here as the new generation - leaving this run
     // looking current and firing one test from a schedule that no longer
     // exists, which is the whole thing the counter exists to catch.

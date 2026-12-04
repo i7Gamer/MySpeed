@@ -1,6 +1,5 @@
 import express from 'express';
 import * as config from '../controller/config.js';
-import * as timer from '../tasks/timer.js';
 import password from '../middlewares/password.js';
 import previewReadOnly from '../middlewares/previewReadOnly.js';
 import { isUntrustedReader } from '../util/untrustedReader.js';
@@ -70,6 +69,21 @@ app.delete("/password", password(false), previewReadOnly, async (req, res) => {
     res.json({message: "The password has been successfully removed"});
 });
 
+// The grouped write must be opted into by the actual destination. A
+// successful generic config read from an older node does not prove it can
+// safely commit the three settings together.
+app.get("/quietHours", password(false), previewReadOnly.blocking("Quiet hours are not available in preview mode"),
+    async (_req, res) => {
+        const {quietHoursStart, quietHoursEnd, timezone} = await config.readScheduleConfig();
+        res.set("Cache-Control", "no-store").json({atomicQuietHours: true, quietHoursStart, quietHoursEnd, timezone});
+    });
+
+app.patch("/quietHours", password(false), previewReadOnly, async (req, res) => {
+    const result = await config.saveQuietHours(req.body);
+    if (result.error) return res.status(400).json({message: result.error});
+    res.json({scheduleApplied: result.scheduleApplied});
+});
+
 // Guarded for the reason the password beside it was: in preview mode the
 // password middleware waves every request through, so without this any visitor
 // to the public demo could rewrite the schedule, the provider or the retention
@@ -79,21 +93,13 @@ app.patch("/:key", password(false), previewReadOnly, async (req, res) => {
     const value = await config.validateInput(req.params.key, req.body?.value);
     if (typeof value === "string") return res.status(400).json({message: value});
 
-    if (!await config.updateValue(req.params.key, value.value))
+    const result = await config.patchValue(req.params.key, value.value);
+    if (!result.updated)
         return res.status(500).json({message: `Error updating the key '${req.params.key}'`});
 
-    /*
-     * The timezone as well as the cron, and read back from the configuration
-     * rather than from the request: whichever of the two was just written, the
-     * schedule needs both, and only one of them is in this body. node-schedule
-     * holds the zone inside the compiled job, so a timezone change that did not
-     * restart it left every future occurrence on the old clock until something
-     * else happened to reschedule - which is a restart, or nothing.
-     */
-    if (req.params.key === "cron" || req.params.key === "timezone") {
-        timer.stopTimer();
-        timer.startTimer(await config.getValue("cron"), await config.getValue("timezone"));
-    }
+    if (result.scheduleApplied === false)
+        return res.status(500).json({committed: true, scheduleApplied: false,
+            message: "Settings saved, but the schedule could not be refreshed."});
 
     res.json({message: `The key '${req.params.key}' has been successfully updated`});
 });

@@ -134,6 +134,7 @@
     "long_desc": "Pause pendant 12 heures",
     "custom": "Durée personnalisée",
     "quiet_hours": "Heures calmes",
+    "quiet_hours_unavailable": "Les heures calmes de ce nœud ne peuvent pas être modifiées ici. Ouvrez son propre tableau de bord ou mettez le nœud à jour.",
     "quiet_hours_desc": "Les tests planifiés sont ignorés chaque jour entre ces heures. Les tests que vous lancez vous-même s'exécutent toujours.",
     "timezone": "Fuseau horaire",
     "timezone_server": "Horloge du serveur",
@@ -169,7 +170,9 @@
     "hours": "Heures",
     "pause": "Suspendre",
     "language": "Changer de langue",
-    "quiet_hours_saved": "Heures calmes enregistrées"
+    "quiet_hours_saved": "Heures calmes enregistrées",
+    "frequency_schedule_pending": "La fréquence des tests a été enregistrée, mais le planning n’a pas pu être actualisé.",
+    "quiet_hours_schedule_pending": "Les heures de silence ont été enregistrées, mais le planning n’a pas pu être actualisé."
   },
   "header": {
     "new_update": "Une mise à jour est disponible",

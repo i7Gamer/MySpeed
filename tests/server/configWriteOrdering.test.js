@@ -19,7 +19,9 @@ import { bodyOf, readSource } from "../helpers/source.js";
  * second careful reading.
  */
 describe("updateValue", () => {
-    const body = bodyOf(readSource("server/controller/config.js"), "const writeValue");
+    const source = readSource("server/controller/config.js");
+    const body = bodyOf(source, "const writeValue");
+    const announce = bodyOf(source, "const announceConfigChange");
 
     const at = (pattern, what) => {
         const index = body.search(pattern);
@@ -28,7 +30,10 @@ describe("updateValue", () => {
     };
 
     it("writes before it tells the integrations", () => {
-        assert.ok(at(/config\.update\(/, "writes the value") < at(/triggerEvent\(/, "announces the change"),
+        assert.match(announce, /triggerEvent\(\s*"configUpdated"/,
+            "the shared helper must actually dispatch the change");
+        assert.ok(at(/await config\.update\(/, "awaits the write")
+            < at(/announceConfigChange\(/, "announces the change"),
             "a refused write has already told every webhook the value changed");
     });
 
@@ -40,7 +45,7 @@ describe("updateValue", () => {
     // Floating it meant a rejection from a subscriber had no handler at all and
     // escaped to the process-level hook.
     it("does not float the announcement", () => {
-        assert.doesNotMatch(body, /triggerEvent\([^;]*\)\s*\n?\s*\.then\(undefined\)/,
+        assert.match(announce, /triggerEvent\([^;]+\.catch\(/,
             "the event is dispatched with its rejection thrown away");
     });
 });

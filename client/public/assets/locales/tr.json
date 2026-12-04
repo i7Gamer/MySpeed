@@ -134,6 +134,7 @@
     "long_desc": "12 saat duraklat",
     "custom": "Özel süre",
     "quiet_hours": "Sessiz saatler",
+    "quiet_hours_unavailable": "Bu düğümün sessiz saatleri buradan değiştirilemez. Düğümün kendi panelini açın veya düğümü güncelleyin.",
     "quiet_hours_desc": "Planlanmış testler her gün bu saatler arasında atlanır. Kendi başlattığınız testler her zaman çalışır.",
     "timezone": "Saat dilimi",
     "timezone_server": "Sunucu saati",
@@ -169,7 +170,9 @@
     "hours": "Saatler",
     "pause": "Duraklat",
     "language": "Dili Değiştir",
-    "quiet_hours_saved": "Sessiz saatler kaydedildi"
+    "quiet_hours_saved": "Sessiz saatler kaydedildi",
+    "frequency_schedule_pending": "Test sıklığı kaydedildi ancak zamanlama güncellenemedi.",
+    "quiet_hours_schedule_pending": "Sessiz saatler kaydedildi ancak zamanlama yenilenemedi."
   },
   "header": {
     "new_update": "Güncelleme mevcut",

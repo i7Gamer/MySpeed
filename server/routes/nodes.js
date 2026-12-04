@@ -18,6 +18,8 @@ const app = express.Router();
 // button is the only thing that produces.
 const NO_NODE_PASSWORD = "none";
 
+const QUIET_HOURS_PATH = /^\/api\/config\/quietHours\/?(?:\?|$)/i;
+
 /**
  * The configured nodes, and to anyone but the operator none.
  *
@@ -209,6 +211,11 @@ app.all("/:nodeId/*route", password(false),
     // Before the node's password is attached to anything - see staysWithinApi.
     if (!staysWithinApi(path))
         return res.status(400).json({message: "A node can only be reached through its API", type: "INVALID_PATH"});
+
+    // The relay does not trust the child's cache headers. Keep this one
+    // operator-only read (including older nodes' refusals) out of caches here.
+    if ((req.method === "GET" || req.method === "HEAD") && QUIET_HOURS_PATH.test(path))
+        res.set("Cache-Control", "no-store");
 
     const url = stripTrailingSlashes(node.url) + path;
 

@@ -366,6 +366,7 @@ describe("every read route decides what a demo may have", () => {
 
     /** Refused on a demo, and each must carry the guard that refuses it. */
     const SEALED = {
+        "config.js /quietHours": "the operator's quiet window, timezone and grouped editing capability",
         "nodes.js /:nodeId/*route": "reaches another machine with that machine's password attached",
         "storage.js /config": "the full export: the password hash, node passwords and every credential",
         "storage.js /tests/history/json": "the raw history, which /speedtests/export serves redacted",

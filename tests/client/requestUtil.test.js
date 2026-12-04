@@ -66,7 +66,7 @@ globalThis.window = {
     }
 };
 
-const { jsonRequest, downloadRequest, RequestError, filenameFromDisposition, migrateStoredPassword } =
+const { request, getApiRoot, jsonRequest, downloadRequest, RequestError, filenameFromDisposition, migrateStoredPassword } =
     await import("../../client/src/common/utils/RequestUtil.js");
 
 beforeEach(() => {
@@ -84,6 +84,42 @@ after(() => {
     else delete globalThis.document;
     if (realWindow) Object.defineProperty(globalThis, "window", realWindow);
     else delete globalThis.window;
+});
+
+describe("request routing and encoded bodies", () => {
+    it("maps every local selection to the local API, independently of the stored node", () => {
+        store.set("currentNode", "7");
+        for (const node of [null, undefined, "", "0", 0])
+            assert.equal(getApiRoot(node), "/api", `local selection: ${String(node)}`);
+        assert.equal(getApiRoot(3), "/api/nodes/3");
+    });
+
+    it("sends the original encoding to the explicit node instead of serializing again", async () => {
+        store.set("currentNode", "7");
+        respondWith();
+        const encodedBody = '[ { "id": 1 } ]';
+        const body = {toJSON() { throw new Error("body must not be re-encoded"); }};
+        await request("/history", "PUT", body, {}, {node: 3, encodedBody, cache: "no-store"});
+        assert.equal(lastRequest.url, "/api/nodes/3/history");
+        assert.equal(lastRequest.options.body, encodedBody);
+        assert.equal(lastRequest.options.cache, "no-store");
+    });
+
+    it("preserves an empty encoding, defaults to JSON when absent, and never gives GET a body", async () => {
+        store.set("currentNode", "7");
+        respondWith();
+        const body = {id: 1};
+        await request("/history", "PUT", body, {}, {encodedBody: ""});
+        assert.equal(lastRequest.options.body, "");
+        for (const encodedBody of [null, undefined]) {
+            await request("/history", "PUT", body, {}, {encodedBody});
+            assert.equal(lastRequest.url, "/api/nodes/7/history");
+            assert.equal(lastRequest.options.body, JSON.stringify(body));
+        }
+        await request("/status", "GET", body, {}, {node: null, encodedBody: "unused"});
+        assert.equal(lastRequest.url, "/api/status");
+        assert.equal(lastRequest.options.body, undefined);
+    });
 });
 
 describe("jsonRequest", () => {
