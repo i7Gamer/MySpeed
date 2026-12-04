@@ -171,6 +171,7 @@
     "pause": "暂停",
     "language": "改变语言",
     "quiet_hours_saved": "静默时段已保存",
+    "frequency_schedule_pending": "测试频率已保存，但无法更新计划。",
     "quiet_hours_schedule_pending": "静默时段已保存，但无法刷新计划。"
   },
   "header": {
@@ -535,6 +536,12 @@
   },
   "integrations": {
     "errors": {
+      "field_required": "请填写此字段。",
+      "field_length": "请勿超过 {{max}} 个字符。",
+      "field_format": "请使用指定格式。",
+      "field_choice": "请从列表中选择一个值。",
+      "field_number": "请输入数字。",
+      "field_integer": "请输入整数。",
       "save": "无法保存集成。",
       "delete": "无法删除集成。",
       "invalid": "请检查集成设置。",

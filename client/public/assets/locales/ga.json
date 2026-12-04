@@ -171,6 +171,7 @@
     "pause": "Sos",
     "language": "Athraigh teanga",
     "quiet_hours_saved": "Sábháladh na huaireanta ciúine",
+    "frequency_schedule_pending": "Sábháladh minicíocht na dtástálacha, ach níorbh fhéidir an sceideal a nuashonrú.",
     "quiet_hours_schedule_pending": "Sábháladh na huaireanta ciúine, ach níorbh fhéidir an sceideal a athnuachan."
   },
   "header": {
@@ -556,6 +557,12 @@
   },
   "integrations": {
     "errors": {
+      "field_required": "Líon isteach an réimse seo.",
+      "field_length": "Úsáid {{max}} carachtar ar a mhéad.",
+      "field_format": "Úsáid an fhormáid atá léirithe.",
+      "field_choice": "Roghnaigh luach ón liosta.",
+      "field_number": "Cuir uimhir isteach.",
+      "field_integer": "Cuir slánuimhir isteach.",
       "save": "Níorbh fhéidir an comhtháthúchán a shábháil.",
       "delete": "Níorbh fhéidir an comhtháthúchán a scriosadh.",
       "invalid": "Seiceáil socruithe an chomhtháthúcháin.",

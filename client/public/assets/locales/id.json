@@ -171,6 +171,7 @@
     "pause": "Jeda",
     "language": "Ubah bahasa",
     "quiet_hours_saved": "Jam tenang tersimpan",
+    "frequency_schedule_pending": "Frekuensi pengujian telah disimpan, tetapi jadwal tidak dapat diperbarui.",
     "quiet_hours_schedule_pending": "Jam tenang telah disimpan, tetapi jadwal tidak dapat diperbarui."
   },
   "header": {
@@ -535,6 +536,12 @@
   },
   "integrations": {
     "errors": {
+      "field_required": "Isi kolom ini.",
+      "field_length": "Gunakan paling banyak {{max}} karakter.",
+      "field_format": "Gunakan format yang ditentukan.",
+      "field_choice": "Pilih nilai dari daftar.",
+      "field_number": "Masukkan angka.",
+      "field_integer": "Masukkan bilangan bulat.",
       "save": "Tidak dapat menyimpan integrasi.",
       "delete": "Tidak dapat menghapus integrasi.",
       "invalid": "Periksa pengaturan integrasi.",

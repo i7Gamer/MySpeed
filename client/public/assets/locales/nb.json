@@ -171,6 +171,7 @@
     "pause": "Pause",
     "language": "Bytt språk",
     "quiet_hours_saved": "Stille timer lagret",
+    "frequency_schedule_pending": "Testfrekvensen ble lagret, men tidsplanen kunne ikke oppdateres.",
     "quiet_hours_schedule_pending": "Stilletiden ble lagret, men tidsplanen kunne ikke oppdateres."
   },
   "header": {
@@ -535,6 +536,12 @@
   },
   "integrations": {
     "errors": {
+      "field_required": "Fyll ut dette feltet.",
+      "field_length": "Bruk høyst {{max}} tegn.",
+      "field_format": "Bruk det angitte formatet.",
+      "field_choice": "Velg en verdi fra listen.",
+      "field_number": "Skriv inn et tall.",
+      "field_integer": "Skriv inn et heltall.",
       "save": "Kunne ikke lagre integrasjonen.",
       "delete": "Kunne ikke slette integrasjonen.",
       "invalid": "Sjekk innstillingene for integrasjonen.",

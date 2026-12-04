@@ -171,6 +171,7 @@
     "pause": "Pausa",
     "language": "Byt språk",
     "quiet_hours_saved": "Tysta timmar sparade",
+    "frequency_schedule_pending": "Testfrekvensen har sparats, men schemat kunde inte uppdateras.",
     "quiet_hours_schedule_pending": "De tysta timmarna har sparats, men schemat kunde inte uppdateras."
   },
   "header": {
@@ -535,6 +536,12 @@
   },
   "integrations": {
     "errors": {
+      "field_required": "Fyll i det här fältet.",
+      "field_length": "Använd högst {{max}} tecken.",
+      "field_format": "Använd det angivna formatet.",
+      "field_choice": "Välj ett värde i listan.",
+      "field_number": "Ange ett tal.",
+      "field_integer": "Ange ett heltal.",
       "save": "Kunde inte spara integrationen.",
       "delete": "Kunde inte ta bort integrationen.",
       "invalid": "Kontrollera integrationsinställningarna.",

@@ -171,6 +171,7 @@
     "pause": "Pause",
     "language": "Skift sprog",
     "quiet_hours_saved": "Stilletimer gemt",
+    "frequency_schedule_pending": "Testhyppigheden er gemt, men tidsplanen kunne ikke opdateres.",
     "quiet_hours_schedule_pending": "De stille timer er gemt, men tidsplanen kunne ikke opdateres."
   },
   "header": {
@@ -535,6 +536,12 @@
   },
   "integrations": {
     "errors": {
+      "field_required": "Udfyld dette felt.",
+      "field_length": "Brug højst {{max}} tegn.",
+      "field_format": "Brug det angivne format.",
+      "field_choice": "Vælg en værdi på listen.",
+      "field_number": "Indtast et tal.",
+      "field_integer": "Indtast et heltal.",
       "save": "Kunne ikke gemme integrationen.",
       "delete": "Kunne ikke slette integrationen.",
       "invalid": "Tjek integrationsindstillingerne.",

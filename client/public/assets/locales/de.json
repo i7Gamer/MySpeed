@@ -171,6 +171,7 @@
     "pause": "Pausieren",
     "language": "Sprache ändern",
     "quiet_hours_saved": "Ruhezeiten gespeichert",
+    "frequency_schedule_pending": "Die Testhäufigkeit wurde gespeichert, aber der Zeitplan konnte nicht aktualisiert werden.",
     "quiet_hours_schedule_pending": "Die Ruhezeiten wurden gespeichert, aber der Zeitplan konnte nicht aktualisiert werden."
   },
   "header": {
@@ -535,6 +536,12 @@
   },
   "integrations": {
     "errors": {
+      "field_required": "Fülle dieses Feld aus.",
+      "field_length": "Verwende höchstens {{max}} Zeichen.",
+      "field_format": "Verwende das angegebene Format.",
+      "field_choice": "Wähle einen Wert aus der Liste.",
+      "field_number": "Gib eine Zahl ein.",
+      "field_integer": "Gib eine ganze Zahl ein.",
       "save": "Die Integration konnte nicht gespeichert werden.",
       "delete": "Die Integration konnte nicht gelöscht werden.",
       "invalid": "Überprüfe die Integrationseinstellungen.",

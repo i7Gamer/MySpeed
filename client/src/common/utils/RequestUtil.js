@@ -32,7 +32,7 @@ export class RequestError extends Error {
  * The prefix is worked out from where this module itself was loaded, so nothing
  * here has to be configured or rebuilt per deployment. BasePath.js says how.
  */
-const getApiRoot = (node) => isLocalNode(node)
+export const getApiRoot = (node) => isLocalNode(node)
     ? withBasePath("/api")
     : withBasePath("/api/nodes/" + node);
 
@@ -159,12 +159,13 @@ export const baseRequest = async (path, method = "GET", body = {}, headers = {})
 // hung the fetch forever with nothing said on screen. `options` is timedFetch's:
 // the config load passes {reportsExpiry: false} because it handles its own 401.
 // A capability read and its later write can carry the same explicit node.
-// Every other caller still follows the current selection as before.
+// Otherwise follow the current selection. A retry can send exactly the JSON
+// it fingerprinted without serializing it a second time.
 export const request = async (path, method = "GET", body = {}, headers = {},
-    {node = readStored("currentNode"), cache, ...options} = {}) =>
+    {node = readStored("currentNode"), encodedBody, cache, ...options} = {}) =>
     timedFetch(getApiRoot(node) + path, {
         headers: {...getHeaders(), ...headers}, method,
-        body: method !== "GET" ? JSON.stringify(body) : undefined,
+        body: method !== "GET" ? encodedBody ?? JSON.stringify(body) : undefined,
         ...(cache ? {cache} : {})
     }, options);
 

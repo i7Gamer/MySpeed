@@ -7,12 +7,14 @@ import "./styles.sass";
  * its own text passes that text as `label`, or a screen reader announces a
  * bare unnamed checkbox.
  */
-export const ToggleSwitch = ({id, checked, onChange, disabled = false, label}) => (
+export const ToggleSwitch = ({id, checked, onChange, disabled = false, label, ariaInvalid, ariaDescribedBy}) => (
     <label htmlFor={id} className={`toggle-switch ${disabled ? "toggle-disabled" : ""}`}>
         <input
             id={id}
             type="checkbox"
             aria-label={label}
+            aria-invalid={ariaInvalid}
+            aria-describedby={ariaDescribedBy}
             checked={checked}
             onChange={(e) => onChange(e.target.checked)}
             disabled={disabled}

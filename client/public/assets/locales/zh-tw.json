@@ -171,6 +171,7 @@
     "pause": "暫停",
     "language": "變更語言",
     "quiet_hours_saved": "勿擾時段已儲存",
+    "frequency_schedule_pending": "已儲存測試頻率，但無法更新排程。",
     "quiet_hours_schedule_pending": "靜音時段已儲存，但無法重新整理排程。"
   },
   "header": {
@@ -535,6 +536,12 @@
   },
   "integrations": {
     "errors": {
+      "field_required": "請填寫此欄位。",
+      "field_length": "請勿超過 {{max}} 個字元。",
+      "field_format": "請使用指定格式。",
+      "field_choice": "請從清單中選取一個值。",
+      "field_number": "請輸入數字。",
+      "field_integer": "請輸入整數。",
       "save": "無法儲存整合。",
       "delete": "無法刪除整合。",
       "invalid": "請檢查整合設定。",

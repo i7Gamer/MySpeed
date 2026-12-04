@@ -171,6 +171,7 @@
     "pause": "Pause",
     "language": "Change language",
     "quiet_hours_saved": "Quiet hours saved",
+    "frequency_schedule_pending": "Test frequency was saved, but the schedule could not be updated.",
     "quiet_hours_schedule_pending": "Quiet hours were saved, but the schedule could not be refreshed."
   },
   "header": {
@@ -535,6 +536,12 @@
   },
   "integrations": {
     "errors": {
+      "field_required": "Fill in this field.",
+      "field_length": "Use {{max}} characters or fewer.",
+      "field_format": "Use the requested format.",
+      "field_choice": "Choose a value from the list.",
+      "field_number": "Enter a number.",
+      "field_integer": "Enter a whole number.",
       "save": "Couldn't save the integration.",
       "delete": "Couldn't delete the integration.",
       "invalid": "Check the integration settings.",

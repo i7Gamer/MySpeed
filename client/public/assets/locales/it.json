@@ -171,6 +171,7 @@
     "pause": "Pausa",
     "language": "Cambiare la lingua",
     "quiet_hours_saved": "Ore di silenzio salvate",
+    "frequency_schedule_pending": "La frequenza dei test è stata salvata, ma non è stato possibile aggiornare la pianificazione.",
     "quiet_hours_schedule_pending": "Le ore di silenzio sono state salvate, ma non è stato possibile aggiornare la pianificazione."
   },
   "header": {
@@ -542,6 +543,12 @@
   },
   "integrations": {
     "errors": {
+      "field_required": "Compila questo campo.",
+      "field_length": "Usa al massimo {{max}} caratteri.",
+      "field_format": "Usa il formato indicato.",
+      "field_choice": "Scegli un valore dall’elenco.",
+      "field_number": "Inserisci un numero.",
+      "field_integer": "Inserisci un numero intero.",
       "save": "Impossibile salvare l'integrazione.",
       "delete": "Impossibile eliminare l'integrazione.",
       "invalid": "Controlla le impostazioni dell'integrazione.",

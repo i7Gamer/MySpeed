@@ -171,6 +171,7 @@
     "pause": "Duraklat",
     "language": "Dili Değiştir",
     "quiet_hours_saved": "Sessiz saatler kaydedildi",
+    "frequency_schedule_pending": "Test sıklığı kaydedildi ancak zamanlama güncellenemedi.",
     "quiet_hours_schedule_pending": "Sessiz saatler kaydedildi ancak zamanlama yenilenemedi."
   },
   "header": {
@@ -535,6 +536,12 @@
   },
   "integrations": {
     "errors": {
+      "field_required": "Bu alanı doldurun.",
+      "field_length": "En fazla {{max}} karakter kullanın.",
+      "field_format": "Belirtilen biçimi kullanın.",
+      "field_choice": "Listeden bir değer seçin.",
+      "field_number": "Bir sayı girin.",
+      "field_integer": "Bir tam sayı girin.",
       "save": "Entegrasyon kaydedilemedi.",
       "delete": "Entegrasyon silinemedi.",
       "invalid": "Entegrasyon ayarlarını kontrol edin.",

@@ -171,6 +171,7 @@
     "pause": "Pausa",
     "language": "Canvia l'idioma",
     "quiet_hours_saved": "S'han desat les hores de silenci",
+    "frequency_schedule_pending": "S'ha desat la freqüència de les proves, però no s'ha pogut actualitzar la programació.",
     "quiet_hours_schedule_pending": "Les hores de silenci s’han desat, però no s’ha pogut actualitzar la programació."
   },
   "header": {
@@ -542,6 +543,12 @@
   },
   "integrations": {
     "errors": {
+      "field_required": "Ompliu aquest camp.",
+      "field_length": "Feu servir {{max}} caràcters com a màxim.",
+      "field_format": "Feu servir el format indicat.",
+      "field_choice": "Trieu un valor de la llista.",
+      "field_number": "Introduïu un nombre.",
+      "field_integer": "Introduïu un nombre enter.",
       "save": "No s'ha pogut desar la integració.",
       "delete": "No s'ha pogut eliminar la integració.",
       "invalid": "Comprova la configuració de la integració.",

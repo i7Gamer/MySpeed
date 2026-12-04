@@ -171,6 +171,7 @@
     "pause": "Pozastavit",
     "language": "Změnit jazyk",
     "quiet_hours_saved": "Tiché hodiny uloženy",
+    "frequency_schedule_pending": "Četnost testů byla uložena, ale plán se nepodařilo aktualizovat.",
     "quiet_hours_schedule_pending": "Klidové hodiny byly uloženy, ale plán se nepodařilo obnovit."
   },
   "header": {
@@ -567,6 +568,12 @@
   },
   "integrations": {
     "errors": {
+      "field_required": "Vyplňte toto pole.",
+      "field_length": "Použijte nejvýše {{max}} znaků.",
+      "field_format": "Použijte požadovaný formát.",
+      "field_choice": "Vyberte hodnotu ze seznamu.",
+      "field_number": "Zadejte číslo.",
+      "field_integer": "Zadejte celé číslo.",
       "save": "Nepodařilo se uložit integraci.",
       "delete": "Nepodařilo se odstranit integraci.",
       "invalid": "Zkontrolujte nastavení integrace.",
