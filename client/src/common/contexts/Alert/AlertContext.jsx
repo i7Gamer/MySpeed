@@ -1,4 +1,4 @@
-import React, {createContext, useCallback, useContext, useEffect, useMemo, useRef, useState} from "react";
+import React, {createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState} from "react";
 import {createPortal} from "react-dom";
 import {FontAwesomeIcon} from "@fortawesome/react-fontawesome";
 import {faClose} from "@fortawesome/free-solid-svg-icons";
@@ -99,16 +99,15 @@ const AlertRenderer = ({alert, isTop, onClose}) => {
     const isClosingRef = useRef(false);
 
     const submitRef = useRef();
+    const cancelRef = useRef();
+    const descriptionId = useId();
+    const cancelByDefault = alert.type === "confirm" && alert.defaultToCancel === true;
+    const warningId = cancelByDefault && alert.description ? descriptionId : undefined;
 
     /*
-     * Only the alert on top takes focus. A stacked one below it has given up its
-     * turn, and pulling focus back into it would fight the one above.
-     *
-     * On the primary button, not on whatever comes first in the markup. The
-     * close X is the first thing in the header, and Enter on it resolves the
-     * alert with null - the document handler declines a key aimed at a button
-     * inside the alert, so the browser turns Enter into a click on whatever has
-     * focus. Seated on the X, a confirmation answered Enter by cancelling.
+     * Only the alert on top takes focus. Usually the primary button owns it,
+     * not the header's close X. An opted-in hard-to-undo confirmation seats
+     * focus on its named decline button and announces its visible warning.
      */
     useModalFocus(dialogRef, {
         // Mounted means open: this renderer only exists while its alert does.
@@ -117,7 +116,7 @@ const AlertRenderer = ({alert, isTop, onClose}) => {
         // taking it scrolls the page under two backdrops.
         open: true,
         holdsFocus: isTop,
-        initialFocus: submitRef,
+        initialFocus: cancelByDefault ? cancelRef : submitRef,
         restoreTo: alert.openedFrom
     });
 
@@ -175,17 +174,16 @@ const AlertRenderer = ({alert, isTop, onClose}) => {
             // dismissed an alert at all; holding it stacked them.
             //
             // That case is now unreachable, and the rule stays anyway. The alert
-            // takes focus when it opens - onto its primary button, or onto the
-            // input it autofocuses - so a focused button outside the alert is no
-            // longer a state this can be in. What the guard is *for* now is the
-            // first clause above: Enter on Cancel, or on the close X, belongs to
-            // that control and not to handleSubmit. Seating focus on the X
-            // rather than the primary button is exactly how a confirmation came
-            // to answer Enter by cancelling - see initialFocus above.
+            // takes focus when it opens - onto its named action or the input
+            // it autofocuses. Enter on any button in this alert belongs to that
+            // control, not to handleSubmit.
             if (e.target?.tagName === "BUTTON" && areaRef.current?.contains(e.target)) return;
 
             e.preventDefault();
-            handleSubmit();
+            // For an opted-in warning, an Enter that reaches the fallback
+            // without deliberately focusing an action must never approve it.
+            if (alert.type === "confirm" && alert.defaultToCancel === true) close(false);
+            else handleSubmit();
         }
         // `close` and `handleSubmit` are rebuilt on every render, so listing
         // them would give this callback a new identity every time and the
@@ -221,7 +219,7 @@ const AlertRenderer = ({alert, isTop, onClose}) => {
                 beside it has to wire an id instead, because its heading is
                 written by whoever renders the header. */}
             <div className="dialog" ref={dialogRef} onAnimationEnd={handleAnimationEnd}
-                 role="dialog" aria-modal="true" aria-label={alert.title} tabIndex={-1}>
+                 role="dialog" aria-modal="true" aria-label={alert.title} aria-describedby={warningId} tabIndex={-1}>
                 <div className="dialog-header">
                     <h4 className="dialog-text">{alert.title}</h4>
                     {/* A button, not the glyph on its own: FontAwesome renders
@@ -235,7 +233,7 @@ const AlertRenderer = ({alert, isTop, onClose}) => {
                     )}
                 </div>
                 <div className="dialog-main">
-                    {alert.description && <p className="dialog-description">{alert.description}</p>}
+                    {alert.description && <p id={warningId} className="dialog-description">{alert.description}</p>}
                     {alert.type === "input" && (
                         <input className={`dialog-input${inputError ? " input-error" : ""}`}
                                type={alert.inputType || "text"}
@@ -270,7 +268,7 @@ const AlertRenderer = ({alert, isTop, onClose}) => {
                         </button>
                     )}
                     {alert.type === "confirm" && (
-                        <button type="button" className="dialog-btn dialog-secondary" onClick={() => close(false)}>
+                        <button type="button" ref={cancelRef} className="dialog-btn dialog-secondary" onClick={() => close(false)}>
                             {alert.cancelText || t("dialog.close")}
                         </button>
                     )}

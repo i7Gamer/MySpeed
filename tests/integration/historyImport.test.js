@@ -1,5 +1,6 @@
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -29,11 +30,16 @@ const row = (index) => ({
 
 const history = (count) => Array.from({length: count}, (unused, index) => row(index));
 
-const importHistory = (payload) => api(server.baseUrl, "/storage/tests/history", {
+const importHistory = (payload, operationId) => api(server.baseUrl,
+    operationId ? "/storage/tests/history/import" : "/storage/tests/history", {
     method: "PUT",
-    headers: {"Content-Type": "application/json"},
+    headers: {
+        "Content-Type": "application/json",
+        ...(operationId ? {"X-MySpeed-History-Import": operationId} : {})
+    },
     body: JSON.stringify(payload)
 });
+const importStatus = operationId => api(server.baseUrl, `/storage/tests/history/import/${operationId}`);
 
 /**
  * The check that stands in for the model's own validation.
@@ -81,6 +87,132 @@ describe("importing a history", () => {
         assert.equal(status, 200);
         assert.deepEqual({imported: body.imported, skipped: body.skipped}, {imported: 2_000, skipped: 0});
         assert.equal(await testModel.count(), 2_000);
+    });
+
+    it("admits a real keyed import above the ordinary body parser limit", async () => {
+        await testModel.destroy({where: {}});
+        const backup = history(2_000);
+        assert.ok(Buffer.byteLength(JSON.stringify(backup)) > 100 * 1024);
+        const reply = await importHistory(backup, randomUUID());
+        assert.equal(reply.status, 200, reply.text);
+        assert.deepEqual(reply.body, {state: "complete", total: 2_000, imported: 2_000, skipped: 0});
+        assert.equal(await testModel.count(), 2_000);
+    });
+
+    it("does not silently treat a keyed caller on the legacy route as an unkeyed import", async () => {
+        await testModel.destroy({where: {}});
+        const id = randomUUID();
+        const reply = await api(server.baseUrl, "/storage/tests/history", {
+            method: "PUT", headers: {"content-type": "application/json", "X-MySpeed-History-Import": id},
+            body: JSON.stringify([row(0)])
+        });
+        assert.equal(reply.status, 400, reply.text);
+        assert.deepEqual((await importStatus(id)).body, {state: "not-started"});
+        assert.equal(await testModel.count(), 0);
+    });
+
+    it("resumes after a later chunk failed without repeating the earlier commit", async (t) => {
+        await testModel.destroy({where: {}});
+        const operationId = randomUUID();
+        const payload = history(1_001);
+        const transaction = server.db.transaction.bind(server.db);
+        const failure = t.mock.method(server.db, "transaction", async (callback) => {
+            if (await testModel.count() === 1_000) throw new Error("Simulated unavailable database");
+            return transaction(callback);
+        });
+
+        try {
+            const first = await importHistory(payload, operationId);
+            assert.equal(first.status, 500);
+            assert.equal(await testModel.count(), 1_000);
+        } finally {
+            failure.mock.restore();
+        }
+
+        const retry = await importHistory(payload, operationId);
+        assert.equal(retry.status, 200);
+        assert.equal(await testModel.count(), 1_001, "retry wrote a chunk that already committed");
+        assert.deepEqual([retry.body.imported, retry.body.skipped], [1_001, 0]);
+    });
+
+    it("replays the stored result if the caller loses the last response", async () => {
+        await testModel.destroy({where: {}});
+        const operationId = randomUUID();
+        const payload = [row(0), null, row(0)];
+
+        assert.equal((await importHistory(payload, operationId)).status, 200);
+        const retry = await importHistory(payload, operationId);
+        assert.equal(await testModel.count(), 2, "same measurements should only be appended once per operation");
+        assert.deepEqual([retry.body.imported, retry.body.skipped], [2, 1]);
+
+        const status = await importStatus(operationId);
+        assert.equal(status.status, 200);
+        assert.deepEqual(status.body, {state: "complete", total: 3, imported: 2, skipped: 1});
+        assert.equal((await importHistory(payload, randomUUID())).status, 200);
+        assert.equal(await testModel.count(), 4, "new operations still append");
+    });
+
+    it("rejects reusing an operation for different rows", async () => {
+        await testModel.destroy({where: {}});
+        const operationId = randomUUID();
+        assert.equal((await importHistory([row(0)], operationId)).status, 200);
+        assert.equal((await importHistory([row(1)], operationId)).status, 409);
+        assert.equal(await testModel.count(), 1);
+    });
+
+    it("rolls back the rows when their checkpoint is refused", async t => {
+        await testModel.destroy({where: {}});
+        const operationId = randomUUID();
+        const receiptModel = (await import("../../server/models/HistoryImport.js")).default;
+        const refusal = t.mock.method(receiptModel, "update", () => [0]);
+        try {
+            assert.equal((await importHistory([row(0)], operationId)).status, 500);
+            assert.equal(await testModel.count(), 0);
+            assert.deepEqual((await importStatus(operationId)).body,
+                {state: "paused", total: 1, imported: 0, skipped: 0});
+        } finally {
+            refusal.mock.restore();
+        }
+        assert.equal((await importHistory([row(0)], operationId)).status, 200);
+        assert.equal(await testModel.count(), 1);
+    });
+
+    it("does not checkpoint an operational failure as a bad source row", async t => {
+        await testModel.destroy({where: {}});
+        const operationId = randomUUID();
+        const payload = [row(0), {...row(1), resultId: {}}, row(2)];
+        const create = testModel.create.bind(testModel);
+        const refusal = t.mock.method(testModel, "create", async (entry, options) => {
+            if (entry.created === row(2).created) throw new Error("Simulated unavailable writer");
+            return create(entry, options);
+        });
+        try {
+            assert.equal((await importHistory(payload, operationId)).status, 500);
+            assert.equal(await testModel.count(), 0, "failed fallback chunk must roll back completely");
+            assert.deepEqual((await importStatus(operationId)).body,
+                {state: "paused", total: 3, imported: 0, skipped: 0});
+        } finally {
+            refusal.mock.restore();
+        }
+        const retry = await importHistory(payload, operationId);
+        assert.equal(retry.status, 200);
+        assert.deepEqual([retry.body.imported, retry.body.skipped], [2, 1]);
+        assert.equal(await testModel.count(), 2);
+    });
+
+    it("does not append concurrent retries or keep receipts after clearing history", async () => {
+        await testModel.destroy({where: {}});
+        const operationId = randomUUID();
+        const payload = history(1_001);
+        const replies = await Promise.all([
+            importHistory(payload, operationId), importHistory(payload, operationId)
+        ]);
+        assert.equal(replies.some(result => result.status === 200), true);
+        assert.equal(replies.every(result => [200, 202].includes(result.status)), true);
+        assert.equal(await testModel.count(), payload.length);
+        assert.equal((await api(server.baseUrl, "/storage/tests/history", {method: "DELETE"})).status, 200);
+        assert.deepEqual((await importStatus(operationId)).body, {state: "not-started"});
+        assert.equal(await testModel.count(), 0);
     });
 
     /**

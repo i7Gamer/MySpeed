@@ -1,8 +1,13 @@
-import React, {useContext, useEffect, useState} from "react";
-import {deleteRequest, downloadRequest, patchRequest, putRequest} from "@/common/utils/RequestUtil";
+import React, {useContext, useEffect, useRef, useState} from "react";
+import {deleteRequest, downloadRequest, patchRequest} from "@/common/utils/RequestUtil";
 import {chooseAndReadJson} from "@/common/utils/FileImport";
+import {restoreHistoryFile} from "@/common/utils/HistoryRestore";
 import {SpeedtestContext} from "@/common/contexts/Speedtests";
 import {ConfigContext} from "@/common/contexts/Config";
+import {useAlert} from "@/common/contexts/Alert";
+import {useDialogSession} from "@/common/hooks/useDialogSession";
+import {NodeContext} from "@/common/contexts/Node";
+import {LOCAL_NODE} from "@/common/contexts/Node/nodeSelection";
 import {ToastNotificationContext} from "@/common/contexts/ToastNotification";
 import {t} from "i18next";
 import {FontAwesomeIcon} from "@fortawesome/react-fontawesome";
@@ -31,12 +36,18 @@ const matchPreset = (days) => RETENTION_PRESETS.find(p => p.days === days)?.id |
 
 export default ({tests, close}) => {
     const [deleteWarning, setDeleteWarning] = useState(false);
+    const [importing, setImporting] = useState(false);
+    const importButton = useRef(null);
+    const returnImportFocus = useRef(false);
     // Both actions below replace the history rather than add to it, so neither
     // can be reconciled by a refresh of the newest page: an empty answer used
     // to be read as "nothing to do", and an import appends older rows that page
     // never sees. A full reload is the only honest answer to either.
     const {reloadTests} = useContext(SpeedtestContext);
     const [config, reloadConfig] = useContext(ConfigContext);
+    const currentNode = useContext(NodeContext)?.[2] ?? LOCAL_NODE;
+    const session = useDialogSession(true, currentNode);
+    const {openConfirm} = useAlert();
     const updateToast = useContext(ToastNotificationContext);
 
     const initialDays = parseInt(config?.retentionDays ?? "365");
@@ -118,42 +129,63 @@ export default ({tests, close}) => {
         }).catch((error) => updateToast(error.message || t("dropdown.changes_unsaved"), "red"));
     }
 
-    const importHistory = async () => {
-        // The helper owns the picker and the parse: a truncated backup used to
-        // throw uncaught inside reader.onload, and nothing on screen moved.
-        let data;
-        try {
-            data = await chooseAndReadJson();
-        } catch {
-            return updateToast(t("storage.import_test_error"), "red");
+    useEffect(() => {
+        // The normal trigger is disabled while it owns the picker/confirmation.
+        // Restore keyboard focus on dismissal after the button is enabled.
+        if (!importing && returnImportFocus.current) {
+            returnImportFocus.current = false;
+            importButton.current?.focus();
         }
+    }, [importing]);
 
-        if (data === null) return;
+    const importHistory = async () => {
+        if (importing) return;
+        // The file picker can outlive the shared node preference. The
+        // initiating tab's displayed selection owns this restore.
+        setImporting(true);
+        try {
+            const data = await chooseAndReadJson();
+            if (data === null) return;
+            let result = await restoreHistoryFile(data, currentNode);
+            if (result.state === "confirmation-required") {
+                if (!session.active) return;
+                const repeat = result.confirmation.state === "acknowledged";
+                const label = repeat ? t("storage.import_again") : t("storage.import_resume");
+                const description = repeat ? t("storage.import_again_warning") : t("storage.import_resume_desc");
+                const confirmed = await openConfirm(label, description, {
+                    buttonText: label, danger: repeat, defaultToCancel: repeat
+                });
+                if (!session.active) return;
+                if (confirmed !== true) {
+                    returnImportFocus.current = true;
+                    return;
+                }
+                result = await restoreHistoryFile(data, currentNode, result.confirmation);
+            }
+            const {state, total, imported, skipped} = result;
+            if (state === "confirmation-expired") {
+                returnImportFocus.current = session.active;
+                return updateToast(t("storage.import_confirmation_expired"), "orange");
+            }
+            if (state === "unsupported") return updateToast(t("storage.import_test_update_required"), "red");
+            if (state === "storage-unavailable")
+                return updateToast(t("storage.import_test_storage_required"), "red");
+            if (state === "unconfirmed" || state === "running")
+                return updateToast(t("storage.import_test_retry"), "orange");
+            if (state !== "complete" || (total && !imported))
+                return updateToast(t("storage.import_test_error"), "red");
 
-        const res = await putRequest("/storage/tests/history", data).catch(() => null);
-
-        // The route sends `imported` and `skipped` on purpose - "the counts
-        // travel with the message" - and reading only res.ok threw them away, so
-        // a file whose rows were nearly all refused answered in the same green as
-        // one that restored whole. A partly usable backup is the case an operator
-        // most needs told, and it is the one that looked most like success.
-        const body = await res?.json().catch(() => null);
-        const skipped = Number(body?.skipped) || 0;
-
-        if (res?.ok) {
             updateToast(skipped
-                    ? t("storage.tests_imported_partial", {imported: Number(body?.imported) || 0, skipped})
+                    ? t("storage.tests_imported_partial", {imported, skipped})
                     : t("storage.tests_imported"),
                 skipped ? "orange" : "green", faFileImport);
             reloadTests();
             close();
-            return;
+        } catch {
+            updateToast(t("storage.import_test_error"), "red");
+        } finally {
+            setImporting(false);
         }
-
-        // Left open on a refusal, the way deleteHistory beside it is: closing
-        // dropped the operator back to the dashboard with a red toast and no
-        // dialog to pick another file in.
-        updateToast(t("storage.import_test_error"), "red");
     }
 
 
@@ -248,7 +280,9 @@ export default ({tests, close}) => {
                     <h3>{t("storage.import_tests")}</h3>
                 </div>
                 <div className="storage-row-actions">
-                    <button className="dialog-btn" onClick={importHistory}>{t("storage.import")}</button>
+                    <button ref={importButton} className="dialog-btn" disabled={importing} onClick={importHistory}>
+                        {t("storage.import")}
+                    </button>
                 </div>
             </div>
 
@@ -258,7 +292,7 @@ export default ({tests, close}) => {
                     <h3>{t("storage.clear_history")}</h3>
                 </div>
                 <div className="storage-row-actions">
-                    <button className="dialog-btn dialog-secondary" onClick={deleteHistory}>
+                    <button className="dialog-btn dialog-secondary" disabled={importing} onClick={deleteHistory}>
                         {deleteWarning ? t("storage.confirm_delete") : t("storage.delete")}</button>
                 </div>
             </div>

@@ -5,6 +5,7 @@ import { compile } from "../helpers/sass.mjs";
 
 const storageRoutes = withoutJsComments(readSource("server/routes/storage.js"));
 const speedtestsTab = withoutJsComments(readSource("client/src/common/components/StorageDialog/tabs/Speedtests.jsx"));
+const historyRestore = withoutJsComments(readSource("client/src/common/utils/HistoryRestore.js"));
 const configTab = withoutJsComments(readSource("client/src/common/components/StorageDialog/tabs/Configuration.jsx"));
 
 /**
@@ -23,9 +24,8 @@ const configTab = withoutJsComments(readSource("client/src/common/components/Sto
  * green toast as before. Nothing failed. Two suites stayed green across the
  * whole gap, because each only ever tested its own end.
  *
- * Which is what this holds: the fields the route puts in the body, against the
- * dialog that has to read them. Written against the source rather than a
- * rendered dialog because the client suite does not compile JSX.
+ * This pins the route's fields and receipt decoding. The rendered history
+ * dialog suite checks that both import paths display the exact returned counts.
  */
 const jsonBodyOf = (route) => {
     const at = storageRoutes.indexOf(route);
@@ -53,8 +53,8 @@ const jsonBodyOf = (route) => {
 const declares = (body, field) => new RegExp(`(?:^|[,{])\\s*${field}\\s*(?:[,}:]|$)`).test(body);
 
 describe("what the import routes send", () => {
-    it("still sends the counts a partial restore is told apart by", () => {
-        const body = jsonBodyOf('app.put("/tests/history"');
+    it("still sends the counts to unkeyed API callers", () => {
+        const body = jsonBodyOf("const {ok, imported, skipped}");
 
         for (const field of ["imported", "skipped"])
             assert.ok(declares(body, field), `/tests/history no longer sends ${field}`);
@@ -67,10 +67,9 @@ describe("what the import routes send", () => {
 });
 
 describe("what the storage dialog reads back", () => {
-    it("reads the body of the history import rather than only its status", () => {
-        assert.match(speedtestsTab, /await res\?\.json\(\)/,
-            "the tests tab never parses the response, so the counts are dropped");
-        assert.match(speedtestsTab, /skipped/, "the tests tab does not look at the skipped count");
+    it("decodes the body of the history import rather than only its status", () => {
+        assert.match(historyRestore, /const result = await readJson\(response\)/,
+            "a restore no longer decodes the server receipt");
     });
 
     /**

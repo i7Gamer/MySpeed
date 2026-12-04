@@ -15,6 +15,7 @@ import {ToastNotificationContext} from "@/common/contexts/ToastNotification";
 import {AlertProvider} from "@/common/contexts/Alert";
 import {Statistics} from "@/pages/Statistics/Statistics.jsx";
 import HistoryStorage from "@/common/components/StorageDialog/tabs/Speedtests.jsx";
+import {stubHistoryRestoreStore} from "../helpers/historyRestoreStore.js";
 
 const noop = () => {};
 const FIRST_STAGE_MS = 80;
@@ -31,6 +32,7 @@ const POPULATED_STATS = {...EMPTY_STATS, tests: {total: 1, successful: 1, failed
     time: {min: 1, max: 1, avg: 1}, labels: [], data: {}, downsampled: true,
     download: {min: 100, max: 100, avg: 100}, upload: {min: 20, max: 20, avg: 20}};
 const pendingAnswers = [];
+let importStore;
 const TARGETS = [{id: 1, name: "One"}, {id: 2, name: "Two"}];
 const json = (body) => new Response(JSON.stringify(body), {status: 200});
 const nest = (child, ...layers) => layers.reduceRight((inner, [Provider, value]) =>
@@ -40,6 +42,8 @@ afterEach(async () => {
     for (const answer of pendingAnswers.splice(0)) answer();
     await settle();
     cleanup();
+    importStore?.restore();
+    importStore = undefined;
     globalThis.fetch = originalFetch;
     console.error = originalError;
     globalThis.FileReader = originalReader;
@@ -50,6 +54,7 @@ afterEach(async () => {
 
 const mount = ({hold = [], selectedTarget = null, storage = false, mutationOk = true,
     stats = EMPTY_STATS, list = [], recent = [], viewMode = false} = {}) => {
+    if (storage) importStore = stubHistoryRestoreStore();
     // Layout is outside this regression. Chart.js reports jsdom's missing
     // canvas context; retain every other error so component failures remain visible.
     console.error = (...args) => {
@@ -64,9 +69,12 @@ const mount = ({hold = [], selectedTarget = null, storage = false, mutationOk = 
     let listFailure = false;
     globalThis.fetch = (url, init) => {
         const parsed = new URL(String(url), "http://localhost");
-        if (parsed.pathname.endsWith("/storage/tests/history")) {
+        if (parsed.pathname.includes("/storage/tests/history/import/"))
+            return Promise.resolve(json({state: "not-started"}));
+        if (parsed.pathname.endsWith("/storage/tests/history")
+            || parsed.pathname.endsWith("/storage/tests/history/import")) {
             requests.push({url: parsed, kind: "mutation", method: init.method});
-            return Promise.resolve(new Response(JSON.stringify({imported: 1, skipped: 0}),
+            return Promise.resolve(new Response(JSON.stringify({state: "complete", total: 1, imported: 1, skipped: 0}),
                 {status: mutationOk ? 200 : 400}));
         }
         const query = parsed.searchParams;
@@ -247,7 +255,11 @@ describe("Statistics follows the shared history's actual invalidation events", (
                 await ready();
                 const before = rig.count();
                 globalThis.FileReader = class {
-                    readAsText() { this.result = "[]"; this.onload(); }
+                    readAsText() {
+                        this.result = JSON.stringify([{type: "auto", created: "2020-01-01T00:00:00.000Z",
+                            ping: 10, download: 20, upload: 3}]);
+                        this.onload();
+                    }
                 };
                 window.HTMLInputElement.prototype.click = function () {
                     Object.defineProperty(this, "files", {value: [{}]});
