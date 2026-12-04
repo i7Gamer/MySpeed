@@ -170,7 +170,11 @@ jobs:
               '',
               '- ' + link('Linux installer', 'install.sh') + ' · '
                 + link('Docker installer', 'docker-install.sh') + ' · '
-                + link('Installer chooser', 'chooser.sh'),
+                + link(cpuFloorGated ? 'Installation chooser (instructions only)' : 'Installer chooser', 'chooser.sh'),
+              ...(cpuFloorGated ? [
+                '',
+                'The chooser only shows instructions. Install Docker Engine and the Compose plugin before running the Docker setup.'
+              ] : []),
               '',
               '### Checksums and Qualification',
               '',

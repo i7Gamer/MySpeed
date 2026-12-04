@@ -499,6 +499,7 @@ fi
 # Keep missing tooling distinct from a tool that ran and failed. Only the
 # former may use the explicitly requested legacy opt-out.
 HASH_TOOL_MISSING_STATUS=2
+BINARY_PIN_MISMATCH_STATUS=3
 
 sha256_of() {
     local output hash
@@ -521,16 +522,30 @@ sha256_of() {
 }
 
 # This optional digest comes from the operator, not the release being fetched.
+# Keep the failure reasons distinct for diagnostics; none may bypass the pin.
 matches_binary_pin() {
     local actual
-    actual=$(sha256_of "$1") || return 1
-    [ -n "$actual" ] && [ "$actual" = "$2" ]
+    actual=$(sha256_of "$1") || return "$?"
+    [ -n "$actual" ] && [ "$actual" = "$2" ] || return "$BINARY_PIN_MISMATCH_STATUS"
 }
 
-if [ -n "$BINARY_SHA256" ] && ! matches_binary_pin "$DOWNLOAD_TMP" "$BINARY_SHA256"; then
-    rm -f "$DOWNLOAD_TMP"
-    echo -e "$RED✗ Could not verify the downloaded binary against the supplied --binary-sha256 digest." >&2
-    exit 1
+if [ -n "$BINARY_SHA256" ]; then
+    PIN_STATUS=0
+    matches_binary_pin "$DOWNLOAD_TMP" "$BINARY_SHA256" || PIN_STATUS=$?
+    if [ "$PIN_STATUS" -ne 0 ]; then
+        rm -f "$DOWNLOAD_TMP"
+        case "$PIN_STATUS" in
+            "$HASH_TOOL_MISSING_STATUS")
+                echo -e "$RED✗ No supported SHA-256 utility found (looked for sha256sum, shasum and openssl)." >&2
+                echo -e "$NORMALℹ Install one of them before using --binary-sha256." >&2 ;;
+            "$BINARY_PIN_MISMATCH_STATUS")
+                echo -e "$RED✗ The downloaded binary does not match the supplied --binary-sha256 digest." >&2
+                echo -e "$NORMALℹ The latest release may have changed. Check the release and obtain an independently verified digest for the selected binary before retrying." >&2 ;;
+            *)
+                echo -e "$RED✗ SHA-256 tool failed to produce a valid digest for --binary-sha256." >&2 ;;
+        esac
+        exit 1
+    fi
 fi
 
 CHECKSUM_URL=$(release_asset_url "SHA256SUMS")

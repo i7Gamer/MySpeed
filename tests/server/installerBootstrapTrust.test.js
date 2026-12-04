@@ -20,9 +20,25 @@ const run = (code, cwd, env = {}) => {
 };
 
 const GUARD = /^[ \t]*printf '%s {2}install\.sh\\n' "\$\{INSTALLER_SHA256,,\}" \| sha256sum --check --strict - &&\n[ \t]+sudo bash \.\/install\.sh --binary-sha256 "\$BINARY_SHA256"[ \t]*$/m;
+const bashBlocks = docs => [...docs.matchAll(/```bash\n([\s\S]*?)\n```/g)].map(m => m[1]);
+const RELEASE_INSTALLER_URL = "https://github.com/i7Gamer/MySpeed/releases/latest/download/install.sh";
+const defaultExamples = docs => {
+    const blocks = bashBlocks(docs);
+    const download = blocks.findIndex(block => block.includes(RELEASE_INSTALLER_URL));
+    const install = blocks.findIndex(block => block === "sudo bash ./install.sh");
+    assert.ok(download >= 0 && install > download, "download the latest release script before the default sudo command");
+    // Only this fixed, local-file command sequence may run in the fixture below.
+    assert.equal(blocks[download], [
+        'installer_dir=$(mktemp -d) &&',
+        '  cd "$installer_dir" &&',
+        '  curl -fsSL -o install.sh.download ' + RELEASE_INSTALLER_URL + ' &&',
+        '  mv install.sh.download install.sh'
+    ].join("\n"), "stage the download in a private directory; never pipe it to a shell");
+    return {download: blocks[download], install: blocks[install]};
+};
+
 const guardedExample = docs => {
-    const blocks = [...docs.matchAll(/```bash\n([\s\S]*?)\n```/g)].map(m => m[1]);
-    const example = blocks.map(block => block.match(GUARD)?.[0]).find(Boolean);
+    const example = bashBlocks(docs).map(block => block.match(GUARD)?.[0]).find(Boolean);
     assert.ok(example, "the actual script checksum verifier must guard sudo, not just print a checksum");
     return example;
 };
@@ -57,6 +73,39 @@ describe("independent bootstrap trust", () => {
             guardedExample(docs);
         });
     }
+
+    for (const file of DOCS) {
+        it(`${file} offers a usable default command without digest pins`, () => {
+            defaultExamples(readSource(file));
+        });
+    }
+
+    it("runs only the downloaded local file after a successful default download", {skip: !shell && "Bash required"}, t => {
+        const root = temp(t);
+        const output = path.join(root, "download dir", "install.sh");
+        fs.mkdirSync(path.dirname(output));
+        const {download, install} = defaultExamples(readSource(DOCS[0]));
+        // Never invoke the real curl, sudo or installed bytes; a failed curl
+        // simulates the partial file left by an interrupted download.
+        const stubs = [
+            'mktemp() { [ "$*" = "-d" ] || return 1; printf "%s\\n" "download dir"; }',
+            'curl() { [ "$#" -eq 4 ] && [ "$1:$2:$3:$4" = "-fsSL:-o:install.sh.download:$INSTALLER_URL" ] || return 1;',
+            '    printf "%s\\n" "inert download" > "$3"; return "$DOWNLOAD_STATUS"; }',
+            'sudo() { [ "$*" = "bash ./install.sh" ] && [ -s ./install.sh ] || return 1; printf "%s\\n" "WOULD_ELEVATE"; }'
+        ].join("\n");
+        const invoke = status => run([stubs, "{", download, "} && {", install, "}"].join("\n"),
+            root, {INSTALLER_URL: RELEASE_INSTALLER_URL, DOWNLOAD_STATUS: status});
+        const success = invoke("0");
+        assert.equal(success.status, 0, success.output);
+        assert.match(success.stdout, /^WOULD_ELEVATE$/m);
+        assert.equal(fs.readFileSync(output, "utf8"), "inert download\n");
+        fs.unlinkSync(output);
+
+        const failure = invoke("22");
+        assert.notEqual(failure.status, 0, failure.output);
+        assert.doesNotMatch(failure.stdout, /WOULD_ELEVATE/);
+        assert.equal(fs.existsSync(output), false, "a partial transfer must not become install.sh");
+    });
 
     it("finds the same guarded command in LF and CRLF copies of each README", t => {
         const dir = temp(t);
@@ -93,13 +142,22 @@ describe("independent bootstrap trust", () => {
         assert.doesNotMatch(menu, /(?:^|[\s;(])(?:curl|wget|sudo|exec|bash|sh)(?:[ \t;]|$)|\bEUID\b/m);
         assert.match(menu, /Docker/);
         assert.match(menu, /install\.sh/);
+        assert.match(menu, /optionally verify independently supplied digests/);
     });
+
+    const pinCheckBlock = () => {
+        // Keep the literal Bash: the shared comment stripper also drops case's wildcard arm.
+        const from = installer.indexOf('\nif [ -n "$BINARY_SHA256" ]', installer.indexOf("\nmatches_binary_pin()"));
+        const to = installer.indexOf('\nCHECKSUM_URL=$(release_asset_url "SHA256SUMS")', from);
+        assert.ok(from > 0 && to > from);
+        return installer.slice(from, to);
+    };
 
     it("checks a supplied pin before release checksum opt-outs or installation", () => {
         const code = withoutComments(installer);
-        const check = code.indexOf('! matches_binary_pin "$DOWNLOAD_TMP" "$BINARY_SHA256"');
+        const check = code.indexOf('matches_binary_pin "$DOWNLOAD_TMP" "$BINARY_SHA256"');
         assert.ok(check > 0);
-        const branch = code.slice(check, code.indexOf("\nfi", check));
+        const branch = pinCheckBlock();
         assert.match(branch, /rm -f "\$DOWNLOAD_TMP"/);
         assert.match(branch, /exit 1/);
         assert.ok(code.indexOf('CHECKSUM_URL=$(release_asset_url "SHA256SUMS")') > check);
@@ -118,8 +176,47 @@ describe("independent bootstrap trust", () => {
             const env = {HASH_FIXTURE_TOOL: tool, HASH_FIXTURE_DIGEST: digest, HASH_FIXTURE_PIN: digest, HASH_FIXTURE_EXIT: "0"};
             assert.equal(run(invoke, dir, env).status, 0);
             assert.equal(run(invoke, dir, {...env, HASH_FIXTURE_EXIT: "7"}).status, 1);
-            assert.equal(run(invoke, dir, {...env, HASH_FIXTURE_PIN: "0".repeat(64)}).status, 1);
-            assert.equal(run(invoke, dir, {...env, HASH_FIXTURE_TOOL: ""}).status, 1);
+            assert.notEqual(run(invoke, dir, {...env, HASH_FIXTURE_PIN: "0".repeat(64)}).status, 0);
+            assert.notEqual(run(invoke, dir, {...env, HASH_FIXTURE_TOOL: ""}).status, 0);
+        });
+    }
+
+    const pinCases = [
+        {name: "matching", overrides: {}, expectedStatus: 0},
+        {name: "not requested", overrides: {PIN: "", HASH_FIXTURE_TOOL: ""}, expectedStatus: 0},
+        {name: "missing utility", overrides: {HASH_FIXTURE_TOOL: ""}, expectedStatus: 1,
+            message: /No supported SHA-256 utility.*sha256sum, shasum and openssl/,
+            exclude: /does not match|latest release may have changed/i},
+        {name: "mismatched", overrides: {PIN: "0".repeat(64)}, expectedStatus: 1,
+            message: /does not match the supplied --binary-sha256 digest[\s\S]*latest release may have changed/i,
+            exclude: /No supported SHA-256 utility/},
+        {name: "hash utility failed", overrides: {HASH_FIXTURE_EXIT: "7"}, expectedStatus: 1,
+            message: /SHA-256 tool failed to produce a valid digest for --binary-sha256/,
+            exclude: /No supported SHA-256 utility|latest release may have changed/i}
+    ];
+    for (const {name, overrides, expectedStatus, message, exclude} of pinCases) {
+        it(`handles a binary pin when it is ${name}`, {skip: noShell}, t => {
+            const dir = temp(t);
+            const digest = fixture(dir, "artifact");
+            const statuses = installer.match(/^(?:HASH_TOOL_MISSING_STATUS|BINARY_PIN_MISMATCH_STATUS)=\d+$/gm) ?? [];
+            const invoke = [fakeHashTools, ...statuses, helper("sha256_of"), helper("matches_binary_pin"),
+                'DOWNLOAD_TMP=artifact BINARY_SHA256="$PIN"',
+                'rm() { [ "$*" = "-f artifact" ] || return 1; printf "%s\\n" "STAGING_CLEANED"; }',
+                pinCheckBlock(), 'printf "%s\\n" "WOULD_CHECK_RELEASE_SUMS"'].join("\n");
+            const result = run(invoke, dir, {
+                HASH_FIXTURE_TOOL: "sha256sum", HASH_FIXTURE_DIGEST: digest,
+                HASH_FIXTURE_EXIT: "0", PIN: digest, ...overrides
+            });
+            assert.equal(result.status, expectedStatus, result.output);
+            if (expectedStatus === 0) {
+                assert.match(result.output, /WOULD_CHECK_RELEASE_SUMS/);
+                assert.doesNotMatch(result.output, /STAGING_CLEANED/);
+            } else {
+                assert.match(result.output, /STAGING_CLEANED/);
+                assert.doesNotMatch(result.output, /WOULD_CHECK_RELEASE_SUMS|--allow-unverified/);
+                assert.match(result.output, message);
+                assert.doesNotMatch(result.output, exclude);
+            }
         });
     }
 
