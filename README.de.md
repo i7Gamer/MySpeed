@@ -52,18 +52,50 @@ AVX/AVX2/AVX-512-Pfade werden zur Laufzeit ausgewählt. Beide Namen bleiben für
 Downloads und Installer erhalten. Ohne `avx2`-Flag in `/proc/cpuinfo` wählt das
 Installationsskript weiterhin den Baseline-Namen.
 
+Für einen Systemdienst `install.sh` mit Unterstützung für `--binary-sha256`
+zuerst **ohne Root-Rechte** in ein privates Verzeichnis legen. Die SHA-256-Werte
+für genau dieses Skript und die passende Linux-Binärdatei für die eigene CPU
+über einen unabhängig vertrauenswürdigen Kanal beziehen, etwa Prüfsummen,
+die separat vom Download bezogen und authentifiziert wurden. Für das Skript
+kannst du auch die exakte Datei aus einem bereits authentifizierten Quellstand
+hashen. `SHA256SUMS` und andere Prüfsummendateien aus demselben Release erkennen
+Übertragungsfehler, sind aber kein unabhängiger Nachweis der Herkunft.
+
+`INSTALLER_SHA256` und `BINARY_SHA256` auf die vertrauenswürdigen Werte setzen
+und dann im Verzeichnis mit `install.sh` ausführen:
+
 ```bash
-curl -sSL -o /tmp/myspeed-install.sh \
-  https://github.com/i7Gamer/MySpeed/releases/latest/download/install.sh
-sudo bash /tmp/myspeed-install.sh
+if [[ ${INSTALLER_SHA256:-} =~ ^[0-9A-Fa-f]{64}$ &&
+      ${BINARY_SHA256:-} =~ ^[0-9A-Fa-f]{64}$ ]]; then
+  printf '%s  install.sh\n' "${INSTALLER_SHA256,,}" | sha256sum --check --strict - &&
+    sudo bash ./install.sh --binary-sha256 "$BINARY_SHA256"
+else
+  printf '%s\n' 'Beide unabhängig geprüften SHA-256-Werte setzen (je 64 Hex-Zeichen).' >&2
+  false
+fi
 ```
 
-Das Installationsskript prüft den Download vor der Installation gegen die
-`SHA256SUMS` des Releases und bricht ab, wenn das nicht möglich ist: Ein Release ohne
-diese Liste oder ein Host ohne `sha256sum`, `shasum` und `openssl` wird abgelehnt,
-solange `--allow-unverified` nicht angegeben ist. Wer lieber gefragt werden möchte,
-welche der beiden Installationsarten laufen soll, nimmt `chooser.sh` unter derselben
-Adresse.
+Das Skript wählt die Binärdatei aus dem neuesten Release und prüft den
+angegebenen Wert, bevor es die Datei ausführbar macht oder installiert.
+Es kann vor der Prüfung bereits das Installationsverzeichnis vorbereiten
+und Voraussetzungen mit `apt-get` installieren. Deshalb musst du das Skript
+selbst vor der Ausführung mit Root-Rechten prüfen. Die bisherige Prüfung
+gegen `SHA256SUMS` bleibt bestehen. Ohne `--binary-sha256` funktioniert der
+bisherige Aufruf weiterhin, bietet aber keinen unabhängigen Herkunftsnachweis.
+`--allow-unverified` ist dafür kein Ersatz.
+
+Kannst du das Skript und die Release-Binärdatei nicht beide authentifizieren,
+führe das heruntergeladene Skript nicht mit Root-Rechten aus. Verwende stattdessen
+einen unabhängig authentifizierten Quellstand. Führe darin als normaler Benutzer
+`bun install --frozen-lockfile` sowohl im Wurzelverzeichnis als auch in `client/`
+aus und baue und starte MySpeed mit den Schritten weiter unten. Unter Linux
+x86-64 kannst du stattdessen `bun run build:binary:baseline` ausführen und die
+erzeugte Binärdatei direkt verwenden. `install.sh` ist nicht dafür gedacht:
+Es lädt eine Release-Binärdatei, statt deinen lokalen Build zu installieren.
+
+`chooser.sh` ist ein Offline-Menü und installiert nichts. Für Docker installierst
+du die Engine und das Compose-Plugin zuerst über eine vertrauenswürdige Paketquelle.
+
 
 Eine Linux-Binary selbst zu bauen (`bun run build:binary:baseline`) muss *auf* Linux
 geschehen - ein Container reicht. Wird von macOS oder Windows aus kompiliert, landen die

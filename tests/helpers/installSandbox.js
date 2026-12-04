@@ -7,6 +7,8 @@ import {readSource} from "./source.js";
 
 export const INSTALL_SANDBOX_TIMEOUT = 20_000;
 const GUARD_FAILURE = 97;
+const FIXTURE_DIGEST = "a".repeat(64);
+const WRONG_DIGEST = "b".repeat(64);
 
 // Prefer Git Bash when installed: Windows' bash.exe can be a WSL launcher,
 // which accepts -c but cannot open the native temporary paths passed below.
@@ -67,17 +69,15 @@ fi
     else echo '{"browser_download_url":"https://example.test/MySpeed-linux-arm64","browser_download_url":"https://example.test/SHA256SUMS"}'; fi ;;
   *SHA256SUMS*)
     [ "$FAILURE" = sums-unreachable ] && exit 22
-    if [ "$FAILURE" = checksum ]; then echo 'bad MySpeed-linux-arm64'
-    else echo 'valid MySpeed-linux-arm64'; fi ;;
+    if [ "$FAILURE" = checksum ]; then echo '${WRONG_DIGEST} MySpeed-linux-arm64'
+    else echo '${FIXTURE_DIGEST} MySpeed-linux-arm64'; fi ;;
   *) echo 192.0.2.1 ;;
 esac`);
     stub("wget", `echo download >> "$SANDBOX/calls"
 [ "$FAILURE" = download ] && exit 1
 [ "$FAILURE" = empty ] && { : > "$3"; exit 0; }
 echo 'new binary' > "$3"`);
-    // no-sha-tool: the tool answers with nothing, which is all the installer can
-    // see of a host that has none of the three it looks for.
-    stub("sha256sum", '[ "$FAILURE" = no-sha-tool ] || echo valid');
+    stub("sha256sum", `echo "${FIXTURE_DIGEST}  -"`);
     stub("chmod", `[ "$FAILURE" = chmod ] && exit 1
 case "$*" in */data) [ "$FAILURE" = data-mode ] && exit 1 ;; esac
 exit 0`);
@@ -122,6 +122,12 @@ esac`);
     source = 'export PATH="$SANDBOX/bin:$PATH"\n'
         + 'for mocked in apt-get chown useradd id find uname curl wget mktemp sha256sum chmod mkdir mv cp cat systemctl; do\n'
         + ` [ "$(command -v "$mocked")" = "$SANDBOX/bin/$mocked" ] || exit ${GUARD_FAILURE}\ndone\n`
+        + `if [ "$FAILURE" = no-sha-tool ]; then
+    command() {
+        case "$1:$2" in -v:sha256sum|-v:shasum|-v:openssl) return 1 ;; esac
+        builtin command "$@"
+    }
+fi\n`
         + source;
     const script = path.join(root, "install.sh");
     fs.writeFileSync(script, source);

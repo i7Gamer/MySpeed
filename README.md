@@ -51,17 +51,48 @@ In Bun 1.4.4-based builds, the x64 aliases target Nehalem/SSE4.2 and dispatch AV
 the names are retained for download and installer compatibility. The install script
 still selects the baseline-name alias when `/proc/cpuinfo` has no `avx2` flag.
 
+For a system service, put a copy of `install.sh` that supports `--binary-sha256`
+in a private directory **without root**. Get SHA-256 digests for that exact script
+and the target Linux release binary for your CPU from an independently trusted
+channel, for example a digest you received and authenticated separately from
+the download site. You can also get the script digest from the exact file in
+a source revision you have already authenticated. The release's `SHA256SUMS`
+and other sidecar files downloaded from the same release can detect corruption;
+they do not establish the publisher's identity independently.
+
+Set `INSTALLER_SHA256` and `BINARY_SHA256` to the trusted digests, then run this
+from the directory containing `install.sh`:
+
 ```bash
-curl -sSL -o /tmp/myspeed-install.sh \
-  https://github.com/i7Gamer/MySpeed/releases/latest/download/install.sh
-sudo bash /tmp/myspeed-install.sh
+if [[ ${INSTALLER_SHA256:-} =~ ^[0-9A-Fa-f]{64}$ &&
+      ${BINARY_SHA256:-} =~ ^[0-9A-Fa-f]{64}$ ]]; then
+  printf '%s  install.sh\n' "${INSTALLER_SHA256,,}" | sha256sum --check --strict - &&
+    sudo bash ./install.sh --binary-sha256 "$BINARY_SHA256"
+else
+  printf '%s\n' 'Set both independently trusted SHA-256 digests (64 hex digits each).' >&2
+  false
+fi
 ```
 
-The installer verifies the download against the release's `SHA256SUMS` before it
-installs anything, and stops if it cannot: a release without that list, or a host
-with none of `sha256sum`, `shasum` and `openssl`, is refused unless you pass
-`--allow-unverified`. If you would rather be asked which of the two installations to
-run, `chooser.sh` at the same address puts the question first.
+The script selects the latest release binary and checks the supplied digest
+before making that binary executable or installing it. It can still prepare
+the installation directory and use `apt-get` for prerequisites before the
+binary check, so verify the script itself before elevation. The existing
+`SHA256SUMS` check also still applies. Calling the installer without
+`--binary-sha256` is supported for existing users, but does not provide
+independent verification; `--allow-unverified` is not a substitute.
+
+If you cannot authenticate both the script and the release binary, don't elevate
+the downloaded script. Instead use a source revision you have independently
+authenticated. In that checkout, run `bun install --frozen-lockfile` in the root
+and `client/` as a regular user, then build and run from source using the steps
+below. Or, on Linux x86-64, run `bun run build:binary:baseline` and use the
+resulting binary directly. Do not use `install.sh` for your own build; it
+downloads a release binary rather than installing your local one.
+
+`chooser.sh` is an offline menu and does not install anything. For Docker,
+install the engine and Compose plugin from a trusted package repository first.
+
 
 Building a Linux binary yourself (`bun run build:binary:baseline`) has to happen *on*
 Linux — a container is fine. Cross-compiling from macOS or Windows embeds the host's

@@ -236,25 +236,8 @@ describe("install.sh verifies what it downloaded", () => {
     });
 });
 
-/**
- * chooser.sh fetches an installer from the latest release and runs it. Piped
- * straight into bash from a curl with no --fail, an HTTP error body - a
- * release with no such asset, GitHub answering 5xx - was handed to bash as a
- * program, as root, and reported as a page of syntax errors rather than as
- * the download it was.
- */
-describe("chooser.sh checks the download before it runs it", () => {
-    const chooser = withoutComments(read("scripts/chooser.sh"));
-
-    it("does not pipe an unchecked response into bash", () => {
-        assert.doesNotMatch(chooser, /bash <\(curl/, "an HTTP error body is executed as a script");
-    });
-
-    it("refuses an HTTP error and says so", () => {
-        assert.match(chooser, /curl -fsSL|curl -sSfL|curl --fail/, "curl does not fail on an HTTP error");
-        assert.match(chooser, /could not download|download failed/i, "a failed download is not reported");
-    });
-});
+// The chooser and Linux bootstrap trust contract are tested together in
+// installerBootstrapTrust.test.js.
 
 /**
  * The baseline build the README tells pre-AVX2 users to run writes
