@@ -13,7 +13,7 @@ const SVG_TYPE = "image/svg+xml; charset=utf-8";
  *
  * Five minutes, which is what shields.io asks for: a README is read far more
  * often than a line is measured, and the default schedule measures hourly.
- * Not `no-store` - that turns every render of a README into a request here.
+ * Keep this for deployments that do not use trusted proxy authentication.
  */
 const BADGE_CACHE_SECONDS = 300;
 
@@ -28,6 +28,12 @@ const BADGE_CACHE_SECONDS = 300;
  */
 const VARIES_ON = ["Cookie", ...passwordHeaderNames].join(", ");
 
+// The trusted identity may be added by a proxy after an outer cache sees the
+// request. With that feature configured, don't store any variant in a cache.
+const cacheControl = () => process.env.TRUSTED_AUTH_HEADER?.trim()
+    ? "private, no-store"
+    : `public, max-age=${BADGE_CACHE_SECONDS}`;
+
 /**
  * Sends one badge, whatever the reading. The status decides the colour and
  * the words; the request decides the label and which readings to print.
@@ -41,7 +47,7 @@ const send = (req, res, reading) => {
     });
 
     res.setHeader("Content-Type", SVG_TYPE)
-        .setHeader("Cache-Control", `public, max-age=${BADGE_CACHE_SECONDS}`)
+        .setHeader("Cache-Control", cacheControl())
         .setHeader("Vary", VARIES_ON)
         .status(200)
         .send(svg);

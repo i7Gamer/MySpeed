@@ -52,6 +52,23 @@ describe("GET /api/badge", () => {
         assert.match(text, /^<svg /);
     });
 
+    it("disables shared storage when trusted proxy authentication is configured", async () => {
+        const previousHeader = process.env.TRUSTED_AUTH_HEADER;
+        const previousProxies = process.env.TRUSTED_AUTH_PROXIES;
+        process.env.TRUSTED_AUTH_HEADER = "x-example-identity";
+        process.env.TRUSTED_AUTH_PROXIES = "127.0.0.1";
+        try {
+            const {status, headers} = await badge();
+            assert.equal(status, 200);
+            assert.equal(headers.get("cache-control"), "private, no-store");
+        } finally {
+            if (previousHeader === undefined) delete process.env.TRUSTED_AUTH_HEADER;
+            else process.env.TRUSTED_AUTH_HEADER = previousHeader;
+            if (previousProxies === undefined) delete process.env.TRUSTED_AUTH_PROXIES;
+            else process.env.TRUSTED_AUTH_PROXIES = previousProxies;
+        }
+    });
+
     it("prints the newest test's readings", async () => {
         await seedTests(server.tests, [
             {created: hoursAgo(2), download: 100, upload: 50, ping: 10},
