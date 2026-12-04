@@ -382,6 +382,10 @@
     "interface_unusable": "설정된 네트워크 인터페이스에 사용할 수 있는 주소가 없어 테스트가 실행되지 않았습니다."
   },
   "statistics": {
+    "request_errors": {
+      "range_too_large": "선택 범위가 너무 큽니다. 기간을 줄이거나 대상을 하나만 선택하세요.",
+      "busy": "통계 처리가 혼잡합니다. 잠시 후 다시 시도하세요."
+    },
     "average": "평균",
     "compare": {
       "note": "{{from}} – {{to}} 대비 변화",

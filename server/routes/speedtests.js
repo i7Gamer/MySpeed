@@ -68,9 +68,9 @@ const TARGETS_SEPARATOR = ",";
 /**
  * How many targets one batched request may ask about.
  *
- * Not a limit on database work: the ids are answered from one scan of the range
- * however many of them there are, so an extra id costs a partition of rows that
- * are already in memory. It is a limit on the payload, which is a full
+ * Not a query count limit: all ids share one size query and one paged read
+ * per window. An extra id adds its matching rows and another payload, not
+ * another pass over the range. It is a limit on the payload, which is a full
  * statistics answer per target and by far the largest thing this API returns -
  * without a ceiling, a pasted URL naming ten thousand ids would have the server
  * build and serialise ten thousand of them.
@@ -245,6 +245,10 @@ app.get("/", password(true), async (req, res) => {
 });
 
 app.get("/statistics", password(true), async (req, res) => {
+    // Authentication can finish after the client has left. Its close event
+    // is already gone in that case, so do not acquire budget or start a scan.
+    if (res.destroyed) return;
+
     const { from, to, points } = req.query;
 
     // Resolved before the all-time branch, not inside the range parser. The
@@ -333,14 +337,22 @@ app.get("/statistics", password(true), async (req, res) => {
      * keyed by ids has no field in common with a statistics payload, but it has
      * no field that says what it is either.
      */
+    const controller = new AbortController();
+    const abort = () => controller.abort();
+    res.once("close", abort);
     try {
-        if (targets !== undefined)
-            return res.json({byTarget: await tests.listStatisticsByTarget(range, targets.ids, options)});
-        return res.json(await tests.listStatistics(range, {...options, target}));
+        const queuedOptions = {...options, signal: controller.signal};
+        const payload = targets !== undefined
+            ? {byTarget: await tests.listStatisticsByTarget(range, targets.ids, queuedOptions)}
+            : await tests.listStatistics(range, {...queuedOptions, target});
+        if (!controller.signal.aborted) return res.json(payload);
     } catch (error) {
+        if (controller.signal.aborted) return;
         if (!(error instanceof StatisticsCapacityError)) throw error;
         if (error.status === 503) res.set("Retry-After", "1");
         return res.status(error.status).json({message: error.message, code: error.code});
+    } finally {
+        res.off("close", abort);
     }
 });
 

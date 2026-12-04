@@ -1,10 +1,12 @@
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
+import { EventEmitter } from "node:events";
 import { Op } from "sequelize";
 import { api, bootServer, seedTests } from "./helpers/boot.js";
 import { forEachSummarisedRow, listStatistics, listStatisticsByTarget, SUMMARISED_ROWS_QUERY } from "../../server/controller/speedtests.js";
 import { buildStatistics } from "../../server/util/statistics.js";
 import { StatisticsCapacityError } from "../../server/util/statisticsBudget.js";
+import speedtestRoutes from "../../server/routes/speedtests.js";
 
 /*
  * The summary is read a page at a time on a (created, id) keyset. Every row
@@ -115,6 +117,23 @@ describe("exact statistics admission", () => {
             assert.equal(reply.headers.get("retry-after"), busy ? "1" : null);
         });
     }
+    for (const query of [{range: "all"}, {range: "all", targets: "1,2"}]) {
+        it(`does not start ${query.targets ? "batched" : "single"} statistics when the response has already closed`,
+            async (t) => {
+                const res = new EventEmitter();
+                res.destroyed = true;
+                res.emit("close");
+                const count = t.mock.method(server.tests, "count", async options => options.group ? [] : 0);
+                res.json = t.mock.fn();
+                const route = speedtestRoutes.stack.find(({route}) => route?.path === "/statistics").route;
+                // The route body starts after the real asynchronous password middleware; a
+                // client that left before it returned already emitted its close notification.
+                await route.stack.at(-1).handle({query}, res);
+                assert.equal(count.mock.callCount(), 0);
+                assert.equal(res.json.mock.callCount(), 0);
+            });
+    }
+
     it("charges both target buckets and both comparison windows to the same admission", async () => {
         let scopes = 0;
         let claims = 0;
@@ -124,6 +143,25 @@ describe("exact statistics admission", () => {
         assert.deepEqual(Object.keys(got), ["1", "2"]);
         assert.equal(scopes, 1);
         assert.ok(claims >= 4, "both target columns in both windows are accounted for");
+    });
+
+    it("uses the exact grouped count to reserve each target's columns without growth", async (t) => {
+        const capacitySlotBytes = 128;
+        const count = server.tests.count.bind(server.tests);
+        const calls = [];
+        t.mock.method(server.tests, "count", async options => {
+            calls.push(options);
+            return count(options);
+        });
+        const allocations = [];
+        const range = {from: new Date(BASE), to: new Date(BASE + ROWS * MS_PER_MINUTE)};
+        const answer = await listStatisticsByTarget(range, [1, 2], {now: NOW},
+            work => work(bytes => allocations.push(bytes)));
+        assert.equal(calls.length, 1);
+        assert.deepEqual(calls[0].group, ["targetId"]);
+        for (const result of Object.values(answer)) assert.equal(result.tests.total, ROWS / 2);
+        assert.deepEqual(allocations.filter(bytes => bytes >= capacitySlotBytes),
+            [ROWS / 2 * capacitySlotBytes, ROWS / 2 * capacitySlotBytes]);
     });
 
     it("refuses an over-budget all-time request before returning any incomplete statistics", async () => {

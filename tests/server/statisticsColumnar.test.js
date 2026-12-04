@@ -192,8 +192,8 @@ describe("statistics admissions share bounded capacity", () => {
         }
         await admit(reserve => reserve(4));
     });
-    it("does not queue another job even before the active job reserves any rows", async () => {
-        const admit = createStatisticsBudget({bytes: 4, activeLimit: 1});
+    it("refuses overflow before an active job reserves rows when queuing is disabled", async () => {
+        const admit = createStatisticsBudget({bytes: 4, activeLimit: 1, waitLimit: 0});
         const release = Promise.withResolvers();
         const held = admit(() => release.promise);
         try {

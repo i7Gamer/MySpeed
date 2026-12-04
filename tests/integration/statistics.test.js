@@ -1085,26 +1085,22 @@ describe("GET /api/speedtests/statistics", () => {
         });
 
         /**
-         * The promise the whole batch is made of, and the one nothing else here
-         * can see: N targets must cost one scan of the range, not N. Asked per
-         * target, the panel's request count is what earned the 429 this
-         * endpoint exists to avoid - and a batch that scans per target inside
-         * would move that cost from the network to the database rather than
-         * removing it.
-         *
-         * Counted at the driver rather than inferred from timings, because the
-         * difference between one query and three is invisible against a
-         * three-row fixture.
+         * Each window needs one grouped count to size columns and one paged
+         * row read for all requested ids. This deliberately adds a sizing
+         * query, not a second fetch of the rows or a query per target.
+         * Inspect the driver statements: the timings of a three-row
+         * fixture cannot distinguish any of those cases.
          */
         describe("the cost of a batch", () => {
             const HOOK = "countStatisticsScans";
+            const CURRENT_WINDOW = ["2025-08-01T00:00:00.000Z", "2025-08-07T23:59:59.999Z"];
+            const PREVIOUS_WINDOW = ["2025-07-25T00:00:00.000Z", "2025-07-31T23:59:59.999Z"];
 
-            const scansDuring = async (query) => {
-                const scans = [];
-
+            const readsDuring = async (query) => {
+                const reads = [];
                 server.db.addHook("afterQuery", HOOK, (options, executed) => {
                     if (/^\s*SELECT\b/i.test(executed.sql ?? "") && /\bspeedtests\b/.test(executed.sql))
-                        scans.push(executed.sql);
+                        reads.push(executed.sql.replaceAll("`", ""));
                 });
 
                 try {
@@ -1113,26 +1109,38 @@ describe("GET /api/speedtests/statistics", () => {
                 } finally {
                     server.db.removeHook("afterQuery", HOOK);
                 }
-
-                return scans;
+                return reads;
             };
 
-            it("reads the range once however many targets it is asked about", async () => {
+            const assertWindow = ([count, page], ids, [from, to]) => {
+                assert.match(count, /^SELECT targetId, count\(\*\) AS count FROM speedtests AS speedtests .* GROUP BY targetId;$/i,
+                    "only target id and the grouped count may come back from sizing");
+                assert.match(page, /^SELECT created, error, .* ORDER BY speedtests.created ASC, speedtests.id ASC LIMIT [1-9]\d*;$/i,
+                    "the materialization must be the single ordered page for this fixture");
+                for (const sql of [count, page]) {
+                    assert.ok(sql.includes(`speedtests.created BETWEEN '${from}' AND '${to}'`), sql);
+                    assert.ok(sql.includes(`speedtests.targetId IN (${ids.join(", ")})`), sql);
+                }
+            };
+
+            it("counts and reads once within the same range, without adding a query for another target", async () => {
                 await seedBoth();
 
-                const scans = await scansDuring(`${RANGE}&targets=${WAN},${NAS},${IDLE}`);
-
-                assert.equal(scans.length, 1,
-                    `three targets cost ${scans.length} scans of the range:\n${scans.join("\n")}`);
+                for (const ids of [[WAN, NAS], [WAN, NAS, IDLE]]) {
+                    const reads = await readsDuring(`${RANGE}&targets=${ids.join(",")}`);
+                    assert.equal(reads.length, 2, reads.join("\n"));
+                    assertWindow(reads, ids, CURRENT_WINDOW);
+                }
             });
 
-            it("reads the comparison window once as well", async () => {
+            it("counts and reads each comparison window once for the whole target batch", async () => {
                 await seedBoth();
 
-                const scans = await scansDuring(`${RANGE}&targets=${WAN},${NAS},${IDLE}&compare=previous`);
-
-                assert.equal(scans.length, 2,
-                    `the range and its comparison window cost ${scans.length} scans:\n${scans.join("\n")}`);
+                const ids = [WAN, NAS, IDLE];
+                const reads = await readsDuring(`${RANGE}&targets=${ids.join(",")}&compare=previous`);
+                assert.equal(reads.length, 4, reads.join("\n"));
+                assertWindow(reads.slice(0, 2), ids, CURRENT_WINDOW);
+                assertWindow(reads.slice(2), ids, PREVIOUS_WINDOW);
             });
         });
 

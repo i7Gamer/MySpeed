@@ -863,23 +863,26 @@ const PAGE_ORDER = [["created", "ASC"], ["id", "ASC"]];
  * Exported, with the page size a parameter, for the test that pages a real
  * database a few rows at a time.
  */
-export const forEachSummarisedRow = async (where, visit, pageRows = STATISTICS_PAGE_ROWS) => {
-    const read = (after) => tests.findAll({
-        ...PAGED_ROWS_QUERY,
-        where: {[Op.and]: [where, after]},
-        order: PAGE_ORDER,
-        limit: pageRows
-    });
+export const forEachSummarisedRow = async (where, visit, pageRows = STATISTICS_PAGE_ROWS, signal) => {
+    const read = (after) => {
+        signal?.throwIfAborted();
+        return tests.findAll({
+            ...PAGED_ROWS_QUERY,
+            where: {[Op.and]: [where, after]},
+            order: PAGE_ORDER,
+            limit: pageRows
+        });
+    };
     const readAll = async (firstPage, nextPage) => {
         for (let page = await read(firstPage); ; page = await read(nextPage(page.at(-1)))) {
+            signal?.throwIfAborted();
             for (const row of page) visit(row);
             if (page.length < pageRows) return;
         }
     };
 
     // Any condition on created already refuses a NULL one - a ranged read has
-    // none to find - so only an unbounded read pays for the extra query. The
-    // batch promises one scan per window, and holds the query count to it.
+    // none to find - so only an unbounded read pays for the extra pagination query.
     if (where.created === undefined)
         await readAll({created: null}, (last) => ({created: null, id: {[Op.gt]: last.id}}));
     // The range half on created alone, so the read stays an index range; the
@@ -891,9 +894,10 @@ export const forEachSummarisedRow = async (where, visit, pageRows = STATISTICS_P
 };
 
 /** The rows matching `where`, taken into one StatisticsColumns. */
-const readColumns = async (where, reserve) => {
+const readColumns = async (where, reserve, signal) => {
+    signal?.throwIfAborted();
     const columns = new StatisticsColumns(await tests.count({where}), reserve);
-    await forEachSummarisedRow(where, (row) => columns.append(row));
+    await forEachSummarisedRow(where, (row) => columns.append(row), STATISTICS_PAGE_ROWS, signal);
     return columns;
 };
 
@@ -956,7 +960,7 @@ const comparisonWindow = (range, options) => {
  *
  * Takes the rows rather than fetching them, so a batched request can read the
  * comparison window once and hand each target its own share of what came back -
- * the whole point of the batch being that N targets cost one scan and not N.
+ * the whole point of the batch being that targets share one paged pass.
  */
 const comparisonSummary = (entries, window, options) => {
     const statistics = statisticsOver(entries, window, options);
@@ -992,7 +996,7 @@ const previousSummary = async (range, options, reserve) => {
     // window compared against everyone's previous window would report a delta
     // between two different questions.
     return comparisonSummary(
-        await readColumns(rangeWhere(window, options.target), reserve), window, options);
+        await readColumns(rangeWhere(window, options.target), reserve, options.signal), window, options);
 };
 
 /**
@@ -1147,14 +1151,15 @@ export const listStatistics = (range, options = {}, admit = withStatisticsBudget
     // limits ride along the same way, so the previous window's target-met count
     // is judged by the same optima as this one's.
     const shared = {...options, now: options.now ?? new Date(), limitsFor: await limitsResolver()};
-    const entries = await readColumns(range ? rangeWhere(range, options.target) : targetFilter(options.target), reserve);
+    const entries = await readColumns(range ? rangeWhere(range, options.target) : targetFilter(options.target),
+        reserve, options.signal);
 
     // Undefined rather than null when nothing asked for a comparison, which is
     // what leaves the key off the payload altogether - see summarise.
     const previous = range && options.compare ? await previousSummary(range, shared, reserve) : undefined;
 
     return summarise(entries, range, shared, previous);
-});
+}, options.signal);
 
 /**
  * The rows of one read, split into the target each of them measured.
@@ -1178,10 +1183,17 @@ export const listStatistics = (range, options = {}, admit = withStatisticsBudget
  * Each row is taken straight into its target's StatisticsColumns as its page
  * arrives, so no target's rows are ever held as objects.
  */
-const readByTarget = async (where, ids, reserve) => {
-    const grouped = new Map(ids.map((id) => [String(id), new StatisticsColumns(1, reserve)]));
+const readByTarget = async (where, ids, reserve, signal) => {
+    signal?.throwIfAborted();
+    // One grouped count, not a count per target. Do not round each target's
+    // capacity to a power of two. Later inserts can still use charged growth.
+    const counts = await tests.count({where, group: ["targetId"]});
+    signal?.throwIfAborted();
+    const capacities = new Map(counts.map(({targetId, count}) => [String(targetId), count]));
+    const grouped = new Map(ids.map(id => [String(id), new StatisticsColumns(capacities.get(String(id)) ?? 1, reserve)]));
 
-    await forEachSummarisedRow(where, (row) => grouped.get(String(row.targetId))?.append(row));
+    await forEachSummarisedRow(where, row => grouped.get(String(row.targetId))?.append(row),
+        STATISTICS_PAGE_ROWS, signal);
 
     return grouped;
 };
@@ -1190,8 +1202,8 @@ const readByTarget = async (where, ids, reserve) => {
  * The statistics of several targets at once, each entry exactly what a
  * single-target request would have answered on its own.
  *
- * One scan of the range, plus one of the window before it when a comparison was
- * asked for, partitioned in memory - never a scan per target. The rows are the
+ * One paged read and grouped count per requested window, partitioned in
+ * memory - never an independent scan per target. The rows are the
  * same rows either way, so what this saves is not database work but requests:
  * the statistics family is rate limited, and the comparison panel this exists
  * for asked once per target, so a dozen targets stepped through a handful of
@@ -1228,11 +1240,12 @@ export const listStatisticsByTarget = (range, ids, options = {}, admit = withSta
     // latestOfTargets keeps, for the same reason.
     if (wanted.length === 0) return {};
 
-    const rows = await readByTarget(range ? rangeWhere(range, wanted) : targetFilter(wanted), wanted, reserve);
+    const rows = await readByTarget(range ? rangeWhere(range, wanted) : targetFilter(wanted),
+        wanted, reserve, options.signal);
 
     /*
      * The comparison window is a property of the range, so every target is
-     * compared against the same window and one scan answers all of them.
+     * compared against the same window with one grouped count and paged read.
      *
      * Three states, matching what summarise() does with `previous`: undefined
      * for a request that asked for no comparison, null for one that asked and
@@ -1240,7 +1253,7 @@ export const listStatisticsByTarget = (range, ids, options = {}, admit = withSta
      */
     const comparison = range && options.compare ? comparisonWindow(range, shared) : undefined;
     const comparisonRows = comparison
-        ? await readByTarget(rangeWhere(comparison, wanted), wanted, reserve)
+        ? await readByTarget(rangeWhere(comparison, wanted), wanted, reserve, options.signal)
         : null;
 
     const previousFor = (key) => {
@@ -1255,7 +1268,7 @@ export const listStatisticsByTarget = (range, ids, options = {}, admit = withSta
 
         return [key, summarise(rows.get(key), range, shared, previousFor(key))];
     }));
-});
+}, options.signal);
 
 export const deleteOne = async (id) => {
     if (id == null) return false;

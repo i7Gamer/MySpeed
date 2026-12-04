@@ -382,6 +382,10 @@
     "interface_unusable": "De ingestelde netwerkinterface heeft geen bruikbaar adres, dus de test is niet uitgevoerd."
   },
   "statistics": {
+    "request_errors": {
+      "range_too_large": "Deze selectie is te groot. Kies een kortere periode of één testdoel.",
+      "busy": "De statistieken zijn bezet. Probeer het zo nog eens."
+    },
     "average": "Gemiddeld",
     "compare": {
       "note": "Wijzigingen ten opzichte van {{from}} – {{to}}",

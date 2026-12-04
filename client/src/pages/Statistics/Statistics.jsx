@@ -14,6 +14,7 @@ import {
 import {useEffect, useState, useCallback, useContext, useMemo, useRef, startTransition, useDeferredValue} from "react";
 import {useSearchParams} from "react-router-dom";
 import {jsonRequest} from "@/common/utils/RequestUtil";
+import {statisticsRequest} from "@/common/utils/StatisticsRequest";
 import {FULL_DETAIL_POINTS, PreferencesContext} from "@/common/contexts/Preferences";
 import {ConfigContext} from "@/common/contexts/Config";
 import {NodeContext} from "@/common/contexts/Node";
@@ -118,6 +119,12 @@ const WIDE_PANELS = ['latest', 'targets'];
 // range.
 const RECENT_TESTS = 10;
 
+const capacityFeedback = (error) => {
+    if (error?.capacity === "range") return t("statistics.request_errors.range_too_large");
+    if (error?.capacity === "busy") return t("statistics.request_errors.busy");
+    return null;
+};
+
 ChartJS.register(ArcElement, Tooltip, CategoryScale, LinearScale, PointElement, LineElement, Title, Legend, BarElement, RadialLinearScale, Filler);
 
 /**
@@ -194,6 +201,7 @@ export const Statistics = () => {
     const [mountPhase, setMountPhase] = useState(0);
     const [detailStatistics, setDetailStatistics] = useState(null);
     const [detailLoading, setDetailLoading] = useState(false);
+    const [detailError, setDetailError] = useState(null);
     // The comparison card's per-target payloads, with the key they answer for
     // - see the compare effect below for why they are fetched lazily.
     const [compareStats, setCompareStats] = useState(null);
@@ -206,6 +214,7 @@ export const Statistics = () => {
     // the callbacks of requests already in flight, and changing it must not
     // itself render.
     const requestGeneration = useRef(0);
+    const statsController = useRef(null);
 
     const [searchParams, setSearchParams] = useSearchParams();
     const [preferences, updatePreferences] = useContext(PreferencesContext);
@@ -221,17 +230,9 @@ export const Statistics = () => {
     // show different slices under one chip row.
     const targetFilter = selectedTarget;
 
-    /*
-     * The active node, read by position the way SpeedtestContext reads it.
-     *
-     * Not to aim the requests - RequestUtil builds its root from the stored
-     * selection at request time, so every fetch below already reaches the
-     * right node - but to notice the selection changed under the page.
-     * Reachable without leaving it: NodeContext's reconciliation drops a node
-     * deleted from another browser, and the charts then kept showing the
-     * dropped node's figures under the new node's header until the next range
-     * change happened to re-ask.
-     */
+    // Read selection by position, as SpeedtestContext does. Keep retries of
+    // a request pinned to the node it asked before another selection can
+    // change RequestUtil's default stored node.
     const [, , currentNode] = useContext(NodeContext);
 
     // The URL is the source of truth so a view stays bookmarkable and shareable;
@@ -350,8 +351,11 @@ export const Statistics = () => {
          * had cleared it, replacing a page that had rendered correctly with the
          * full-screen error.
          */
+        statsController.current?.abort();
+        const controller = new AbortController();
+        statsController.current = controller;
         const generation = ++requestGeneration.current;
-        const isCurrent = () => generation === requestGeneration.current;
+        const isCurrent = () => !controller.signal.aborted && generation === requestGeneration.current;
 
         startTransition(() => {
             setLoadError(null);
@@ -379,7 +383,7 @@ export const Statistics = () => {
          * Only the aggregation can blank the page. The card simply draws with
          * nothing, which is what it already does before the first test.
          */
-        jsonRequest(`/speedtests/statistics/?${query}`).then(payload => {
+        statisticsRequest(`/speedtests/statistics/?${query}`, {node: currentNode, signal: controller.signal}).then(payload => {
             if (!isCurrent()) return;
 
             startTransition(() => {
@@ -412,7 +416,7 @@ export const Statistics = () => {
             // logged.
             if (!isCurrent()) return;
 
-            console.error("Failed to load statistics:", error);
+            if (!error?.capacity) console.error("Failed to load statistics:", error);
             startTransition(() => {
                 setLoadError(error);
                 setLoading(false);
@@ -422,7 +426,8 @@ export const Statistics = () => {
         // The latest-test card follows the chip too - "the latest test" on a
         // filtered page means the filtered target's latest.
         jsonRequest(`/speedtests?limit=${RECENT_TESTS}`
-            + (targetFilter != null ? `&target=${targetFilter}` : "")).then(tests => {
+            + (targetFilter != null ? `&target=${targetFilter}` : ""), {},
+        {node: currentNode, signal: controller.signal}).then(tests => {
             if (!isCurrent()) return;
 
             startTransition(() => setRecentResult({scopeKey, tests: Array.isArray(tests) ? tests : []}));
@@ -436,11 +441,8 @@ export const Statistics = () => {
             console.error("Failed to load the recent tests:", error);
             startTransition(() => setRecentResult({scopeKey, tests: []}));
         });
-        // currentNode: see its destructure above - a page whose requests have
-        // been re-aimed under it has to re-ask. The rule cannot see that
-        // dependency, since what the value changes is where the api module
-        // points rather than anything named in this callback, and reads it as
-        // one to drop.
+        // A finished test changes the history revision without changing the
+        // query. Re-read the same selection in that case too.
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [dateRange, currentNode, targetFilter, compare, historyRevision, scopeKey]);
 
@@ -475,6 +477,7 @@ export const Statistics = () => {
 
     useEffect(() => {
         if (mountPhase >= 2) updateStats();
+        return () => statsController.current?.abort();
     }, [mountPhase, updateStats]);
 
     // `updateStats` has to be a dependency: with an empty array this kept the
@@ -518,9 +521,11 @@ export const Statistics = () => {
 
         return String(query);
     }, [dateRange, targetFilter]);
+    const detailKey = JSON.stringify([detailQuery, scopeKey, historyRevision]);
 
     useEffect(() => {
         if (!wantsDetail || !isDownsampled) {
+            setDetailError(null);
             setDetailStatistics(null);
             // Cleared here too: closing the chart while its request was in
             // flight left the flag latched, and the toolbar said "Loading…"
@@ -529,26 +534,27 @@ export const Statistics = () => {
             return;
         }
 
-        let cancelled = false;
+        const controller = new AbortController();
         // Cleared where the request leaves, not only where the chart closes:
         // a new range's request otherwise left the previous range's series
         // in state until its answer arrived - and for good if it never did,
         // drawn under the new range's heading with the toolbar saying nothing.
         setDetailStatistics(null);
         setDetailLoading(true);
+        setDetailError(null);
 
-        jsonRequest(`/speedtests/statistics/?${detailQuery}`)
-            .then(stats => { if (!cancelled) setDetailStatistics(stats); })
-            .catch(error => console.error("Failed to load the detailed statistics:", error))
-            .finally(() => { if (!cancelled) setDetailLoading(false); });
-
-        return () => { cancelled = true; };
-        // currentNode for the reason updateStats lists it: a page whose
-        // requests have been re-aimed under it has to re-ask, or the previous
-        // node's thousand-point series renders under the new node's heading.
-        // Today the layout happens to make that unreachable - switching nodes
-        // unmounts this page - but the dependency is what guards it on purpose.
-    }, [wantsDetail, isDownsampled, detailQuery, currentNode, historyRevision]);
+        statisticsRequest(`/speedtests/statistics/?${detailQuery}`, {node: currentNode, signal: controller.signal})
+            .then(stats => {
+                if (!controller.signal.aborted) setDetailStatistics({key: detailKey, data: stats});
+            })
+            .catch(error => {
+                if (controller.signal.aborted) return;
+                if (!error?.capacity) console.error("Failed to load the detailed statistics:", error);
+                setDetailError({key: detailKey, error});
+            })
+            .finally(() => { if (!controller.signal.aborted) setDetailLoading(false); });
+        return () => controller.abort();
+    }, [wantsDetail, isDownsampled, detailQuery, currentNode, detailKey]);
 
     /*
      * What the comparison card's figures answer for, by value rather than by
@@ -565,8 +571,8 @@ export const Statistics = () => {
         // a cached answer taken under one window is the wrong answer under
         // the next - and the card can be open while the row below it changes
         // the window.
-        compare, historyRevision
-    ].join("|"), [dateRange, currentNode, targets, compare, historyRevision]);
+        compare, historyRevision, scopeKey
+    ].join("|"), [dateRange, currentNode, targets, compare, historyRevision, scopeKey]);
     const compareFresh = compareStats?.key === compareKey;
 
     /*
@@ -577,6 +583,19 @@ export const Statistics = () => {
      * is four places for one of them to forget it.
      */
     const compareStatsById = compareFresh ? compareStats.byId : null;
+    const comparisonError = compareFresh ? compareStats.error : null;
+    // A failed attempt settles this key too, otherwise the eager effect would
+    // start it over without a bound. Only a deliberate retry invalidates it.
+    const retryComparison = () => setCompareStats(current =>
+        current?.key === compareKey && current.error ? null : current);
+    const comparisonFeedback = comparisonError && (
+        <div className="statistics-capacity-note">
+            <p role="alert">{capacityFeedback(comparisonError) ?? t("statistics.targets.unavailable")}</p>
+            {comparisonError.capacity !== "range" && (
+                <button className="dialog-btn" type="button" onClick={retryComparison}>{t("dialog.retry")}</button>
+            )}
+        </div>
+    );
 
     /*
      * The comparison's fetch: eager now, and one request rather than N.
@@ -589,8 +608,8 @@ export const Statistics = () => {
      * instead of figures, which is the wrong trade: the comparison is a
      * reading, and a reading nobody can see without asking twice is not one.
      *
-     * `targets=` is what makes the eager fetch affordable. The server scans
-     * the range once and partitions by target in memory, so this costs one
+     * `targets=` is what makes the eager fetch affordable. The server sizes
+     * and reads across all requested targets as one batch, so this costs one
      * request whatever the target count - the same one the page itself spends
      * - and the ceiling stops scaling with how many targets an operator keeps.
      *
@@ -611,6 +630,7 @@ export const Statistics = () => {
         if (targetFilter != null || targets.length < 2 || compareFresh) return;
 
         const generation = ++compareGeneration.current;
+        const controller = new AbortController();
 
         const query = rangeQuery(dateRange);
         query.set("targets", targets.map(({id}) => id).join(","));
@@ -619,8 +639,8 @@ export const Statistics = () => {
         // rather than the page's mixture.
         applyCompare(query, dateRange, compare);
 
-        jsonRequest(`/speedtests/statistics/?${query}`).then((answer) => {
-            if (generation !== compareGeneration.current) return;
+        statisticsRequest(`/speedtests/statistics/?${query}`, {node: currentNode, signal: controller.signal}).then((answer) => {
+            if (controller.signal.aborted || generation !== compareGeneration.current) return;
 
             /*
              * Every requested target gets an entry, and a target the server
@@ -634,13 +654,14 @@ export const Statistics = () => {
             setCompareStats({key: compareKey, byId: Object.fromEntries(targets.map(({id}) =>
                 [id, byTarget[id] ?? byTarget[String(id)] ?? null]))});
         }).catch((error) => {
-            if (generation !== compareGeneration.current) return;
+            if (controller.signal.aborted || generation !== compareGeneration.current) return;
 
-            console.error("Failed to load the target comparison:", error);
-            setCompareStats({key: compareKey,
+            if (!error?.capacity) console.error("Failed to load the target comparison:", error);
+            setCompareStats({key: compareKey, error,
                 byId: Object.fromEntries(targets.map(({id}) => [id, null]))});
         });
-    }, [targetFilter, targets, dateRange, compare, compareKey, compareFresh]);
+        return () => controller.abort();
+    }, [targetFilter, targets, dateRange, compare, compareKey, compareFresh, currentNode]);
 
     /*
      * The panels and their fetch are gated on two targets and on nothing
@@ -799,7 +820,7 @@ export const Statistics = () => {
                     is exactly when changing the range is the way out. */}
                 {toolbar}
                 <div className="statistics-empty">
-                    <p className="icon-red">{loadError.message}</p>
+                    <p className="icon-red" role="alert">{capacityFeedback(loadError) ?? loadError.message}</p>
                     <button className="dialog-btn" onClick={updateStats}>{t("dialog.retry")}</button>
                 </div>
             </div>
@@ -886,6 +907,8 @@ export const Statistics = () => {
     const detailHint = () => {
         if (!isDownsampled) return t("statistics.detail.complete");
         if (detailLoading) return t("statistics.detail.loading");
+        if (wantsDetail && detailError?.key === detailKey)
+            return <span role="alert">{capacityFeedback(detailError.error) ?? t("statistics.targets.unavailable")}</span>;
         return t("statistics.detail.description", {max: FULL_DETAIL_POINTS});
     };
 
@@ -938,6 +961,7 @@ export const Statistics = () => {
                 narrowed to one target compares nothing. */}
             {targets.length >= 2 && targetFilter == null && (
                 <>
+                    {!TARGET_PANELS.includes(expandedChart) && comparisonFeedback}
                     {/* One per metric, in the order of the row above - ping
                         leading, then the two speed charts - so the six charts
                         read down the page in matching columns. */}
@@ -963,7 +987,9 @@ export const Statistics = () => {
                 toolbar={detailToolbar}
                 label={expandedChart ? t(CHART_MODAL_LABELS[expandedChart]) : undefined}
             >
-                {expandedChart && renderChart(expandedChart, detailStatistics ?? deferredStatistics)}
+                {TARGET_PANELS.includes(expandedChart) && comparisonFeedback}
+                {expandedChart && renderChart(expandedChart,
+                    wantsDetail && detailStatistics?.key === detailKey ? detailStatistics.data : deferredStatistics)}
             </ChartModal>
         </div>
     );

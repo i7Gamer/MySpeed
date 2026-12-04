@@ -382,6 +382,10 @@
     "interface_unusable": "Den valgte netværksgrænseflade har ingen brugbar adresse, så testen blev ikke kørt."
   },
   "statistics": {
+    "request_errors": {
+      "range_too_large": "Dette valg er for stort. Vælg en kortere periode eller kun ét mål.",
+      "busy": "Statistikken er optaget. Prøv igen om lidt."
+    },
     "average": "Gennemsnit",
     "compare": {
       "note": "Ændringer sammenlignet med {{from}} – {{to}}",

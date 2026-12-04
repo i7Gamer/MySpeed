@@ -382,6 +382,10 @@
     "interface_unusable": "設定的網路介面沒有可用的位址，因此測試未執行。"
   },
   "statistics": {
+    "request_errors": {
+      "range_too_large": "選取範圍太大。請縮短期間，或只選擇一個測試目標。",
+      "busy": "統計功能目前忙碌，請稍後再試。"
+    },
     "average": "平均",
     "compare": {
       "note": "與 {{from}} – {{to}} 相比的變化",

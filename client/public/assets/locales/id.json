@@ -382,6 +382,10 @@
     "interface_unusable": "Antarmuka jaringan yang dikonfigurasi tidak memiliki alamat yang dapat digunakan, sehingga pengujian tidak berjalan."
   },
   "statistics": {
+    "request_errors": {
+      "range_too_large": "Pilihan ini terlalu besar. Pilih periode yang lebih singkat atau satu target saja.",
+      "busy": "Statistik sedang sibuk. Coba lagi sebentar lagi."
+    },
     "average": "Rata-rata",
     "compare": {
       "note": "Perubahan dibandingkan dengan {{from}} – {{to}}",

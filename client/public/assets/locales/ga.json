@@ -400,6 +400,10 @@
     "interface_unusable": "Níl seoladh inúsáidte ag an gcomhéadan líonra atá socraithe, mar sin níor ritheadh an tástáil."
   },
   "statistics": {
+    "request_errors": {
+      "range_too_large": "Tá an roghnú seo rómhór. Roghnaigh tréimhse níos giorra nó sprioc amháin.",
+      "busy": "Tá na staitisticí gnóthach. Bain triail eile as ar ball."
+    },
     "average": "Meán",
     "compare": {
       "note": "Athruithe i gcomparáid le {{from}} – {{to}}",

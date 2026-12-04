@@ -235,6 +235,8 @@ const UTF16_UNIT_BYTES = 2;
 const FAILED = 1;
 
 const READING_COLUMNS = ["ping", "jitter", "download", "upload", "duration", "downloadLatency", "uploadLatency"];
+const TYPED_BYTES_PER_SLOT = Float64Array.BYTES_PER_ELEMENT * (1 + READING_COLUMNS.length)
+    + Uint8Array.BYTES_PER_ELEMENT + Uint32Array.BYTES_PER_ELEMENT;
 
 const readingOrNull = (value) => Number.isNaN(value) ? null : value;
 
@@ -282,12 +284,19 @@ export class StatisticsColumns {
 
     #grow() {
         const newCapacity = this.#capacity * GROWTH_FACTOR;
-        this.#reserve?.((newCapacity - this.#capacity) * STATISTICS_SLOT_BYTES);
-        this.#capacity = newCapacity;
-        for (const column of ["instant", "failed", "target", ...READING_COLUMNS]) {
-            const grown = new this[column].constructor(this.#capacity);
-            grown.set(this[column]);
-            this[column] = grown;
+        // Charge the old typed slab while copying it to its replacement.
+        // Releasing these references is not a V8 GC/RSS promise.
+        const release = this.#reserve?.temporarily?.(this.#capacity * TYPED_BYTES_PER_SLOT);
+        try {
+            this.#reserve?.((newCapacity - this.#capacity) * STATISTICS_SLOT_BYTES);
+            this.#capacity = newCapacity;
+            for (const column of ["instant", "failed", "target", ...READING_COLUMNS]) {
+                const grown = new this[column].constructor(this.#capacity);
+                grown.set(this[column]);
+                this[column] = grown;
+            }
+        } finally {
+            release?.();
         }
     }
 

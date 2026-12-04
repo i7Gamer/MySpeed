@@ -412,6 +412,10 @@
     "interface_unusable": "Nastavené síťové rozhraní nemá použitelnou adresu, takže test neproběhl."
   },
   "statistics": {
+    "request_errors": {
+      "range_too_large": "Tento výběr je příliš velký. Zvolte kratší období nebo jeden cíl.",
+      "busy": "Statistiky jsou právě vytížené. Zkuste to za chvíli."
+    },
     "average": "Průměr",
     "compare": {
       "note": "Změny v porovnání s {{from}} – {{to}}",
