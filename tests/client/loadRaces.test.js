@@ -43,7 +43,10 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 describe("statistics answers only the range still being asked about", () => {
     const load = () => {
         const wrote = [];
+        const recent = [];
         const pending = [];
+        const hold = (kind, path, {node, signal}) =>
+            new Promise((resolve, reject) => pending.push({kind, path, node, signal, resolve, reject}));
 
         const updateStats = functionAt(statistics, "const updateStats", {
             rangeQuery: () => new URLSearchParams(),
@@ -55,23 +58,26 @@ describe("statistics answers only the range still being asked about", () => {
             dateRange: null,
             compare: "previous",
             targetFilter: null,
-            scopeKey: "local-unfiltered",
+            currentNode: 3,
+            scopeKey: "node-3-unfiltered",
             startTransition: (run) => run(),
             setLoading: () => undefined,
             setLoadError: (error) => error !== null && wrote.push("error"),
             setStatistics: (stats) => wrote.push(stats.range),
-            setRecentResult: () => undefined,
-            jsonRequest: () => new Promise((resolve, reject) => pending.push({resolve, reject})),
+            setRecentResult: ({tests}) => recent.push(tests),
+            statisticsRequest: (path, options) => hold("statistics", path, options),
+            jsonRequest: (path, _headers, options) => hold("recent", path, options),
             RECENT_TESTS: 5,
             requestGeneration: {current: 0},
+            statsController: {current: null},
             console: {error: () => undefined}
         });
 
-        // Each call asks for the statistics and the recent tests together, so a
-        // request is two of the promises collected above.
+        // Deliberately do not implement transport cancellation here: a response
+        // already queued to finish must still be ignored by both page readers.
         const answer = async (nth, range) => {
             pending[nth * 2].resolve({range});
-            pending[nth * 2 + 1].resolve([]);
+            pending[nth * 2 + 1].resolve([range]);
             await settle();
         };
 
@@ -82,24 +88,32 @@ describe("statistics answers only the range still being asked about", () => {
             await settle();
         };
 
-        return {updateStats, wrote, answer, fail};
+        return {updateStats, wrote, recent, pending, answer, fail};
     };
 
     it("keeps the newer range when the abandoned one answers last", async () => {
-        const {updateStats, wrote, answer} = load();
+        const {updateStats, wrote, recent, pending, answer} = load();
 
         updateStats();
         updateStats();
+
+        assert.deepEqual(pending.map(({kind, node}) => [kind, node]),
+            [["statistics", 3], ["recent", 3], ["statistics", 3], ["recent", 3]]);
+        assert.equal(pending[0].signal, pending[1].signal);
+        assert.equal(pending[2].signal, pending[3].signal);
+        assert.equal(pending[0].signal.aborted, true);
+        assert.equal(pending[2].signal.aborted, false);
 
         await answer(1, "7 days");
         await answer(0, "all time");
 
+        assert.deepEqual(recent, [["7 days"]]);
         assert.deepEqual(wrote, ["7 days"],
             "the range the reader left was painted over the one they chose");
     });
 
     it("still renders the newest answer when it arrives last", async () => {
-        const {updateStats, wrote, answer} = load();
+        const {updateStats, wrote, recent, answer} = load();
 
         updateStats();
         updateStats();
@@ -108,6 +122,7 @@ describe("statistics answers only the range still being asked about", () => {
         await answer(1, "7 days");
 
         assert.deepEqual(wrote, ["7 days"], "the current range never reached the page");
+        assert.deepEqual(recent, [["7 days"]]);
     });
 
     /**
@@ -116,7 +131,7 @@ describe("statistics answers only the range still being asked about", () => {
      * timeout belonged to a range nobody was looking at any more.
      */
     it("does not raise an error for a range the reader has left", async () => {
-        const {updateStats, wrote, answer, fail} = load();
+        const {updateStats, wrote, recent, answer, fail} = load();
 
         updateStats();
         updateStats();
@@ -125,17 +140,19 @@ describe("statistics answers only the range still being asked about", () => {
         await fail(0);
 
         assert.deepEqual(wrote, ["7 days"], "an abandoned request's timeout replaced a page that had rendered");
+        assert.deepEqual(recent, [["7 days"]], "a stale recent-tests failure emptied the current card");
     });
 
     // The guard must not swallow a genuine failure of the current request.
     it("still raises an error for the range that is current", async () => {
-        const {updateStats, wrote, fail} = load();
+        const {updateStats, wrote, recent, fail} = load();
 
         updateStats();
 
         await fail(0);
 
         assert.deepEqual(wrote, ["error"], "a failed load of the current range is no longer reported");
+        assert.deepEqual(recent, [[]]);
     });
 });
 
