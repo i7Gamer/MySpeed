@@ -733,6 +733,8 @@ export const historyImportStatus = async (id) =>
     historyImportResult(await historyImports.findByPk(id), activeHistoryImports.has(id));
 
 export const restoreHistory = async (data, id) => {
+    // Fingerprinting temporarily holds the serialized JSON alongside the parsed
+    // rows; the request body size limit also bounds this cost for large restores.
     const fingerprint = createHash("sha256").update(JSON.stringify(data)).digest("hex");
     if (activeHistoryImports.has(id)) {
         return activeHistoryImports.get(id) === fingerprint

@@ -72,8 +72,30 @@ it("keeps the retry ID and requires an explicit repeat for a recognised completi
     assert.deepEqual(again, {state: "confirmation-required",
         confirmation: {state: "acknowledged", id: ids[1]}});
     assert.deepEqual(ids, [ids[0], ids[0]]);
-    assert.deepEqual(await restoreHistoryFile(payload, "/api", again.confirmation), completed);
+    assert.deepEqual(await restoreHistoryFile(payload, null, again.confirmation), completed);
     assert.notEqual(ids[1], ids[2]);
+});
+
+it("keeps an empty local node on /api and shares its receipt with numeric zero", async () => {
+    writeStored("currentNode", "9");
+    const payload = [row(4)];
+    const calls = [];
+    globalThis.fetch = async (url, {method, headers, body, cache}) => {
+        calls.push({url, method, body, cache, id: headers[HEADER]});
+        if (method === "GET") return json({state: "not-started"});
+        return json(completed);
+    };
+
+    assert.deepEqual(await restoreHistoryFile(payload, ""), completed);
+    assert.deepEqual(calls.map(({url}) => url), [
+        `/api/storage/tests/history/import/${calls[1].id}`, "/api/storage/tests/history/import"
+    ]);
+    assert.equal(calls[0].cache, "no-store");
+    assert.equal(calls[1].body, JSON.stringify(payload));
+    assert.deepEqual(await restoreHistoryFile(payload, 0), {
+        state: "confirmation-required", confirmation: {state: "acknowledged", id: calls[1].id}
+    });
+    assert.equal(calls.length, 2, "the same local receipt must prevent an accidental second upload");
 });
 
 it("does not send a non-idempotent PUT to an older node", async () => {
@@ -224,7 +246,7 @@ it("shares one key across overlapping starts and gives a deliberate repeat a fre
     assert.deepEqual(again, {state: "confirmation-required",
         confirmation: {state: "acknowledged", id: writes[0].id}});
     assert.equal(writes.length, 1);
-    assert.deepEqual(await restoreHistoryFile(payload, "/api", again.confirmation), completed);
+    assert.deepEqual(await restoreHistoryFile(payload, null, again.confirmation), completed);
     assert.equal(writes.length, 2);
     assert.ok(writes.every(write => write.url === "/api/storage/tests/history/import"));
     assert.notEqual(writes[0].id, writes[1].id);
@@ -310,10 +332,10 @@ it("consumes one exact acknowledged ID; a stale repeat confirmation cannot creat
     const initial = await restoreHistoryFile(payload);
     assert.equal(initial.state, "confirmation-required");
     holdRepeat = true;
-    const repeat = restoreHistoryFile(payload, "/api", initial.confirmation);
+    const repeat = restoreHistoryFile(payload, null, initial.confirmation);
     try {
         await firstRepeatWrite.promise;
-        assert.deepEqual(await restoreHistoryFile(payload, "/api", initial.confirmation),
+        assert.deepEqual(await restoreHistoryFile(payload, null, initial.confirmation),
             {state: "confirmation-expired"});
         assert.equal(ids.length, 2);
     } finally {
@@ -321,7 +343,7 @@ it("consumes one exact acknowledged ID; a stale repeat confirmation cannot creat
     }
 
     assert.deepEqual(await repeat, completed);
-    assert.deepEqual(await restoreHistoryFile(payload, "/api", initial.confirmation),
+    assert.deepEqual(await restoreHistoryFile(payload, null, initial.confirmation),
         {state: "confirmation-expired"});
     assert.equal(new Set(ids).size, 2);
     assert.equal(store.records.size, 1, "a repeat replaces its own key, not another receipt");
@@ -341,7 +363,7 @@ it("requires an explicit resume for an interrupted repeat and reuses only that o
     const first = await restoreHistoryFile(payload);
     assert.equal(first.state, "confirmation-required");
     fail = true;
-    assert.deepEqual(await restoreHistoryFile(payload, "/api", first.confirmation), {state: "unconfirmed"});
+    assert.deepEqual(await restoreHistoryFile(payload, null, first.confirmation), {state: "unconfirmed"});
     const total = requests.length;
     const repeatId = requests.findLast(({method}) => method === "PUT").id;
     const resume = await restoreHistoryFile(payload);
@@ -349,7 +371,7 @@ it("requires an explicit resume for an interrupted repeat and reuses only that o
     assert.deepEqual(resume, {state: "confirmation-required",
         confirmation: {state: "repeat-pending", id: repeatId}});
     fail = false;
-    assert.deepEqual(await restoreHistoryFile(payload, "/api", resume.confirmation), completed);
+    assert.deepEqual(await restoreHistoryFile(payload, null, resume.confirmation), completed);
     assert.deepEqual(requests.slice(total), [
         {url: `/api/storage/tests/history/import/${repeatId}`, method: "GET", id: undefined},
         {url: "/api/storage/tests/history/import", method: "PUT", id: repeatId}
@@ -363,7 +385,7 @@ it("cannot use another destination's confirmation to send an import", async () =
         requests.push({url, method});
         return method === "GET" ? json({state: "not-started"}) : json(completed);
     };
-    const nodeA = "/api/nodes/7", nodeB = "/api/nodes/9";
+    const nodeA = 7, nodeB = 9;
     assert.deepEqual(await restoreHistoryFile(payload, nodeA), completed);
     const repeatA = await restoreHistoryFile(payload, nodeA);
     assert.equal(repeatA.state, "confirmation-required");
@@ -373,7 +395,7 @@ it("cannot use another destination's confirmation to send an import", async () =
     assert.equal(requests.length, total);
     assert.deepEqual(await restoreHistoryFile(payload, nodeB), completed);
     assert.equal(store.records.size, 2, "ordinary first use of a different destination remains independent");
-    assert.ok(requests.slice(total).every(({url}) => url.startsWith(nodeB + "/")));
+    assert.ok(requests.slice(total).every(({url}) => url.startsWith(`/api/nodes/${nodeB}/`)));
 });
 
 it("does not start over if the browser cannot record an acknowledgment after the server commits", async () => {

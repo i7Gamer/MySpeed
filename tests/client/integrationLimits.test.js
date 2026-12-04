@@ -79,7 +79,8 @@ describe("the integration display name", () => {
     it("marks the field when it is too long", () => {
         const field = dialogSource.slice(dialogSource.indexOf("integrations.display_name"));
 
-        assert.match(field.slice(0, field.indexOf("/>")), /error=\{!isValidDisplayName\(displayName\)}/,
-            "the display name is the one field on this form rendered without an error state");
+        assert.match(field.slice(0, field.indexOf("/>")),
+            /error=\{Boolean\(nameProblem\)\} errorMessage=\{fieldErrorMessage\(nameProblem\)\}/,
+            "the display name must render both its invalid state and the validation message");
     });
 });

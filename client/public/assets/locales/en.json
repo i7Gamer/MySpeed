@@ -541,6 +541,12 @@
   },
   "integrations": {
     "errors": {
+      "field_required": "Fill in this field.",
+      "field_length": "Use {{max}} characters or fewer.",
+      "field_format": "Use the requested format.",
+      "field_choice": "Choose a value from the list.",
+      "field_number": "Enter a number.",
+      "field_integer": "Enter a whole number.",
       "save": "Couldn't save the integration.",
       "delete": "Couldn't delete the integration.",
       "invalid": "Check the integration settings.",

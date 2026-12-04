@@ -29,7 +29,9 @@ afterEach(() => {
 });
 
 const mountImports = ({
+    initialNode = 7,
     onPick = noop,
+    probe = () => json({state: "not-started"}),
     payload = [{type: "auto"}],
     receipt = {state: "complete", total: 1, imported: 1, skipped: 0}
 } = {}) => {
@@ -39,7 +41,7 @@ const mountImports = ({
     let putResponse = () => json(receipt);
     globalThis.fetch = async (url, {method, headers}) => {
         calls.push({url: String(url), method, id: headers["X-MySpeed-History-Import"]});
-        return method === "GET" ? json({state: "not-started"}) : putResponse();
+        return method === "GET" ? probe() : putResponse();
     };
     window.HTMLInputElement.prototype.click = function (...args) {
         if (this.type !== "file") return originalPicker.apply(this, args);
@@ -49,7 +51,7 @@ const mountImports = ({
         this.dispatchEvent(new window.Event("change"));
     };
     const App = () => {
-        const [node, changeNode] = useState(7);
+        const [node, changeNode] = useState(initialNode);
         setNode = changeNode;
         return h(NodeContext.Provider, {value: [[], noop, node]},
             h(ConfigContext.Provider, {value: [{retentionDays: "365"}, noop]},
@@ -108,6 +110,23 @@ it("imports the file on the node displayed when the user opened the picker", {ti
     assert.equal(view.calls[1].url, "/api/nodes/7/storage/tests/history/import");
 });
 
+it("keeps a displayed empty local node local when another tab selects a remote node", async () => {
+    const view = mountImports({initialNode: "", onPick: () => window.localStorage.setItem("currentNode", "9")});
+    await view.pick();
+    assert.deepEqual(view.calls.map(({url}) => url), [
+        `/api/storage/tests/history/import/${view.calls[1].id}`, "/api/storage/tests/history/import"
+    ]);
+    assert.equal(view.toasts[0]?.[1], "green");
+});
+
+it("asks for a node update without uploading to the legacy writer when the receipt probe is missing", async () => {
+    const view = mountImports({probe: () => new Response(null, {status: 404})});
+    await view.pick();
+    assert.deepEqual(view.calls.map(({method}) => method), ["GET"]);
+    assert.deepEqual(view.toasts, [[t("storage.import_test_update_required"), "red"]]);
+    assert.deepEqual(view.reloads, []);
+});
+
 it("warns about duplicates, does nothing on dismissal, and imports again only after a named confirmation", {timeout: 5_000}, async () => {
     const view = mountImports();
     await view.pick();
@@ -152,7 +171,7 @@ it("reports a repeat confirmation superseded by another tab without trying that 
     await view.pick();
     await view.pick();
     assert.ok(confirmation());
-    const samePayload = [{type: "auto"}], sameNode = "/api/nodes/7";
+    const samePayload = [{type: "auto"}], sameNode = 7;
     const otherTab = await restoreHistoryFile(samePayload, sameNode);
     assert.equal(otherTab.state, "confirmation-required");
     assert.equal((await restoreHistoryFile(samePayload, sameNode, otherTab.confirmation)).state, "complete");

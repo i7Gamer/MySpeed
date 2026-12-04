@@ -25,6 +25,7 @@ jobs:
     if: github.event_name != 'pull_request' || github.event.pull_request.user.login != 'dependabot[bot]' || github.repository != 'i7Gamer/MySpeed' || github.event.pull_request.head.repo.full_name != github.repository || inputs['dependabot-call']
     name: "Unit & integration tests (${{ matrix.shard }} of ${{ strategy.job-total }})"
     runs-on: ubuntu-latest
+    timeout-minutes: 18
 
     # Four runners rather than one. The suite is 444 files, each in its own
     # node process, and a runner has four cores, so one job ran three files at
@@ -99,6 +100,9 @@ jobs:
       # every shard runs everything. The per-file child processes, and the
       # node a test spawns itself, inherit the variable and ignore it.
       - name: Run tests
+        # Healthy shards take under four minutes. Keep headroom for slower
+        # workers without allowing a stuck file to consume the six-hour default.
+        timeout-minutes: 12
         env:
           NODE_OPTIONS: --test-shard=${{ matrix.shard }}/${{ strategy.job-total }}
         run: npm run test:coverage

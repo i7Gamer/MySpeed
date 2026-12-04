@@ -21,6 +21,22 @@ import { trackTimerJobs } from "./ownedSchedule.js";
  */
 let booted = null;
 let closed = false;
+const TEARDOWN_TIMEOUT_MS = 60_000;
+
+const failStalledTeardown = (stage, jobs, timeoutMs) => {
+    const resources = process.getActiveResourcesInfo().join(", ");
+    const callbacks = jobs.map(job => `${job.name} (running=${job.running})`).join(", ") || "none";
+    const suite = process.argv[1] ?? "integration subprocess";
+    // This test file has its own Node process. Rejecting close() alone leaves
+    // the stuck resources alive; closing its DB while they run is worse. Fail
+    // the isolated process after writing the diagnostic, never mark it green.
+    try {
+        fs.writeSync(2, `[MySpeed test teardown] ${suite}: ${stage} exceeded ${timeoutMs}ms; `
+            + `owned jobs: ${callbacks}; active resources: ${resources}\n`);
+    } finally {
+        process.exit(1);
+    }
+};
 
 /**
  * Every file that boots gets its limiters put back between tests, from here
@@ -37,7 +53,7 @@ let closed = false;
  */
 beforeEach(() => booted?.resetRateLimits());
 
-export const bootServer = async () => {
+export const bootServer = async ({teardownTimeoutMs = TEARDOWN_TIMEOUT_MS} = {}) => {
     /**
      * Booting again after close() is not something this can do, and the guard
      * below used to hand back the shut-down instance instead of saying so: a
@@ -66,7 +82,7 @@ export const bootServer = async () => {
     delete process.env.PREVIEW_MODE;
 
     process.chdir(dataDir);
-    const drainTimerJobs = trackTimerJobs();
+    const ownedTimerJobs = trackTimerJobs();
 
     const {default: app, resetRateLimits} = await import("../../../server/app.js");
     const {default: db} = await import("../../../server/config/database.js");
@@ -107,18 +123,27 @@ export const bootServer = async () => {
         close: async () => {
             closed = true;
 
-            const listenerClosed = new Promise((resolve) => server.close(resolve));
-            timer.stopTimer();
-            await listenerClosed;
+            let stage = "HTTP listener";
+            const watchdog = setTimeout(() =>
+                failStalledTeardown(stage, ownedTimerJobs.pending(), teardownTimeoutMs), teardownTimeoutMs);
+            try {
+                const listenerClosed = new Promise((resolve) => server.close(resolve));
+                timer.stopTimer();
+                await listenerClosed;
 
-            // An admitted restore can arm jobs while HTTP drains. Stop those
-            // too, then wait for this timer's current and retired callbacks
-            // before taking their database away.
-            timer.stopTimer();
-            await drainTimerJobs();
-            await db.close().catch(() => undefined);
-            process.chdir(originalCwd);
-            fs.rmSync(dataDir, {recursive: true, force: true});
+                // An admitted restore can arm jobs while HTTP drains. Stop those
+                // too, then wait for this timer's current and retired callbacks
+                // before taking their database away.
+                stage = "scheduled callbacks";
+                timer.stopTimer();
+                await ownedTimerJobs.drain();
+                stage = "database close";
+                await db.close().catch(() => undefined);
+                process.chdir(originalCwd);
+                fs.rmSync(dataDir, {recursive: true, force: true});
+            } finally {
+                clearTimeout(watchdog);
+            }
         }
     };
 

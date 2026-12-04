@@ -548,6 +548,12 @@
   },
   "integrations": {
     "errors": {
+      "field_required": "Ompliu aquest camp.",
+      "field_length": "Feu servir {{max}} caràcters com a màxim.",
+      "field_format": "Feu servir el format indicat.",
+      "field_choice": "Trieu un valor de la llista.",
+      "field_number": "Introduïu un nombre.",
+      "field_integer": "Introduïu un nombre enter.",
       "save": "No s'ha pogut desar la integració.",
       "delete": "No s'ha pogut eliminar la integració.",
       "invalid": "Comprova la configuració de la integració.",

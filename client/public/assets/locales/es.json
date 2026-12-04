@@ -548,6 +548,12 @@
   },
   "integrations": {
     "errors": {
+      "field_required": "Rellena este campo.",
+      "field_length": "Usa un máximo de {{max}} caracteres.",
+      "field_format": "Usa el formato indicado.",
+      "field_choice": "Elige un valor de la lista.",
+      "field_number": "Introduce un número.",
+      "field_integer": "Introduce un número entero.",
       "save": "No se pudo guardar la integración.",
       "delete": "No se pudo eliminar la integración.",
       "invalid": "Revisa la configuración de la integración.",

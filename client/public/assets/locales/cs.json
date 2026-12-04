@@ -573,6 +573,12 @@
   },
   "integrations": {
     "errors": {
+      "field_required": "Vyplňte toto pole.",
+      "field_length": "Použijte nejvýše {{max}} znaků.",
+      "field_format": "Použijte požadovaný formát.",
+      "field_choice": "Vyberte hodnotu ze seznamu.",
+      "field_number": "Zadejte číslo.",
+      "field_integer": "Zadejte celé číslo.",
       "save": "Nepodařilo se uložit integraci.",
       "delete": "Nepodařilo se odstranit integraci.",
       "invalid": "Zkontrolujte nastavení integrace.",

@@ -34,7 +34,10 @@ app.get("/", password(false), (req, res) => res.json(integrations.getIntegration
 app.get("/active", password(false), async (req, res) => {
     const active = await integrations.getActive();
 
-    return res.json(isUntrustedReader(req) ? integrations.withoutSecrets(active) : active);
+    if (!isUntrustedReader(req)) return res.json(active);
+
+    // Mark this dialog response, not the backup's integration rows.
+    return res.json(integrations.withoutSecrets(active).map(row => ({...row, secretsRedacted: true})));
 });
 
 // Guarded before the lookup, not after it: a refusal that first reports

@@ -541,6 +541,12 @@
   },
   "integrations": {
     "errors": {
+      "field_required": "Udfyld dette felt.",
+      "field_length": "Brug højst {{max}} tegn.",
+      "field_format": "Brug det angivne format.",
+      "field_choice": "Vælg en værdi på listen.",
+      "field_number": "Indtast et tal.",
+      "field_integer": "Indtast et heltal.",
       "save": "Kunne ikke gemme integrationen.",
       "delete": "Kunne ikke slette integrationen.",
       "invalid": "Tjek integrationsindstillingerne.",

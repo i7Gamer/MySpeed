@@ -541,6 +541,12 @@
   },
   "integrations": {
     "errors": {
+      "field_required": "この項目を入力してください。",
+      "field_length": "{{max}} 文字以内で入力してください。",
+      "field_format": "指定された形式で入力してください。",
+      "field_choice": "リストから値を選択してください。",
+      "field_number": "数値を入力してください。",
+      "field_integer": "整数を入力してください。",
       "save": "連携を保存できませんでした。",
       "delete": "連携を削除できませんでした。",
       "invalid": "連携の設定を確認してください。",

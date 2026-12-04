@@ -2,6 +2,7 @@ import { NODE_REFUSAL_HEADER, SERVER_BUSY } from "@/common/utils/AuthOutcome";
 import {reportSessionExpired} from "@/common/utils/SessionExpiry";
 import {readStored, removeStored} from "@/common/utils/Storage";
 import {withBasePath} from "@/common/utils/BasePath";
+import {isLocalNode} from "@/common/contexts/Node/nodeSelection";
 
 const REQUEST_TIMEOUT = 10000;
 const HTTP_UNAUTHORIZED = 401;
@@ -31,9 +32,9 @@ export class RequestError extends Error {
  * The prefix is worked out from where this module itself was loaded, so nothing
  * here has to be configured or rebuilt per deployment. BasePath.js says how.
  */
-export const getApiRoot = (node = readStored("currentNode")) =>
-    node === null || node === "0" || node === 0
-        ? withBasePath("/api") : withBasePath("/api/nodes/" + node);
+export const getApiRoot = (node) => isLocalNode(node)
+    ? withBasePath("/api")
+    : withBasePath("/api/nodes/" + node);
 
 /**
  * A fetch that cannot outlive REQUEST_TIMEOUT.
@@ -157,12 +158,15 @@ export const baseRequest = async (path, method = "GET", body = {}, headers = {})
 // it a stalled connection, or a proxied node that accepted and then went quiet,
 // hung the fetch forever with nothing said on screen. `options` is timedFetch's:
 // the config load passes {reportsExpiry: false} because it handles its own 401.
-export const request = async (path, method = "GET", body = {}, headers = {}, {
-    apiRoot = getApiRoot(), encodedBody, cache, ...options
-} = {}) => timedFetch(apiRoot + path, {
+// A capability read and its later write can carry the same explicit node.
+// Otherwise follow the current selection. A retry can send exactly the JSON
+// it fingerprinted without serializing it a second time.
+export const request = async (path, method = "GET", body = {}, headers = {},
+    {node = readStored("currentNode"), encodedBody, cache, ...options} = {}) =>
+    timedFetch(getApiRoot(node) + path, {
         headers: {...getHeaders(), ...headers}, method,
-        ...(cache && {cache}),
-        body: method !== "GET" ? encodedBody ?? JSON.stringify(body) : undefined
+        body: method !== "GET" ? encodedBody ?? JSON.stringify(body) : undefined,
+        ...(cache ? {cache} : {})
     }, options);
 
 /**

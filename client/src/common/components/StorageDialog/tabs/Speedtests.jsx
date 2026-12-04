@@ -1,5 +1,5 @@
 import React, {useContext, useEffect, useRef, useState} from "react";
-import {deleteRequest, downloadRequest, getApiRoot, patchRequest} from "@/common/utils/RequestUtil";
+import {deleteRequest, downloadRequest, patchRequest} from "@/common/utils/RequestUtil";
 import {chooseAndReadJson} from "@/common/utils/FileImport";
 import {restoreHistoryFile} from "@/common/utils/HistoryRestore";
 import {SpeedtestContext} from "@/common/contexts/Speedtests";
@@ -142,12 +142,11 @@ export default ({tests, close}) => {
         if (importing) return;
         // The file picker can outlive the shared node preference. The
         // initiating tab's displayed selection owns this restore.
-        const apiRoot = getApiRoot(currentNode);
         setImporting(true);
         try {
             const data = await chooseAndReadJson();
             if (data === null) return;
-            let result = await restoreHistoryFile(data, apiRoot);
+            let result = await restoreHistoryFile(data, currentNode);
             if (result.state === "confirmation-required") {
                 if (!session.active) return;
                 const repeat = result.confirmation.state === "acknowledged";
@@ -161,7 +160,7 @@ export default ({tests, close}) => {
                     returnImportFocus.current = true;
                     return;
                 }
-                result = await restoreHistoryFile(data, apiRoot, result.confirmation);
+                result = await restoreHistoryFile(data, currentNode, result.confirmation);
             }
             const {state, total, imported, skipped} = result;
             if (state === "confirmation-expired") {
