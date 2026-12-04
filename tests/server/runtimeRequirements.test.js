@@ -5,14 +5,19 @@ import {readSource} from "../helpers/source.js";
 
 const BUN_VERSION = "1.4.4";
 const MINIMUM_NODE = "22.19.0";
-const UNDICI_VERSION = "8.13.1";
 const config = parse(readSource(".github/workflows/test.yml"));
 const manifest = JSON.parse(readSource("package.json"));
 const setup = (job, action) => job.steps.find(step => step.uses?.startsWith(`${action}@`));
 
 it("declares the Node floor required by the pinned Undici release", () => {
-    assert.equal(manifest.dependencies.undici, UNDICI_VERSION);
-    assert.equal(manifest.engines.node, `>=${MINIMUM_NODE}`);
+    const pin = manifest.dependencies.undici;
+    const nodeEngine = `>=${MINIMUM_NODE}`;
+    assert.match(pin, /^\d+\.\d+\.\d+$/, "Undici must be pinned to an exact release");
+
+    const installed = JSON.parse(readSource("node_modules/undici/package.json"));
+    assert.equal(installed.version, pin, "the installed Undici must match the manifest pin");
+    assert.equal(manifest.engines.node, nodeEngine);
+    assert.equal(installed.engines?.node, nodeEngine, "Undici's engine must match the tested Node floor");
 });
 
 it("uses the release Bun for all CI dependency installation and runtime checks", () => {
