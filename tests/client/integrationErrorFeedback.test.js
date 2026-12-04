@@ -6,6 +6,7 @@ import german from "../../client/public/assets/locales/de.json" with {type: "jso
 import japanese from "../../client/public/assets/locales/ja.json" with {type: "json"};
 import {act, cleanup, click, createElement as h, render, settle, window} from "../helpers/renderHarness.js";
 import {IntegrationDialog} from "@/common/components/IntegrationDialog";
+import FormField from "@/common/components/FormField";
 import {ConfigContext} from "@/common/contexts/Config";
 import {NodeContext} from "@/common/contexts/Node";
 const noop = () => {};
@@ -33,6 +34,7 @@ const remove = () => {click(document.querySelector(".delete-btn")); click(docume
 const createDraft = () => {
     click(document.querySelector(".dropdown-select-btn")); click(document.querySelector(".dropdown-select-item"));
     type(document.querySelector(".expandable-card-body input"), "My draft");
+    type(document.querySelector(".integration-field:last-child input"), "draft credential");
 };
 const failures = [
     ["invalid", () => Promise.resolve(answer({message: "SECRET"}, 400)), /Check the integration settings/],
@@ -47,6 +49,54 @@ const failures = [
     ["network", () => Promise.reject(new Error("SECRET")), null]
 ];
 describe("integration mutation feedback", () => {
+    it("describes the invalid display name and focuses it when saving a collapsed card", async () => {
+        const {sent} = mount(() => Promise.resolve(answer({})));
+        await settle();
+        click(document.querySelector(".expandable-card-header"));
+        const name = () => document.querySelector(".expandable-card-body input");
+        type(name(), "x".repeat(251));
+        assert.equal(name().getAttribute("aria-invalid"), "true");
+        const description = document.getElementById(name().getAttribute("aria-describedby"));
+        assert.match(description?.textContent ?? "", /250/);
+        click(document.querySelector(".expandable-card-header"));
+        assert.equal(name(), null);
+        save();
+        await settle();
+        assert.equal(sent.length, 0, "known-invalid submission must not be sent");
+        assert.ok(name(), "saving an invalid collapsed card must reveal the field");
+        assert.equal(document.activeElement, name());
+        type(name(), "Valid integration");
+        assert.equal(name().getAttribute("aria-invalid"), null);
+        assert.equal(name().getAttribute("aria-describedby"), null);
+        save();
+        await settle();
+        assert.equal(sent.length, 1);
+    });
+
+    it("focuses the first missing required field in the open card", async () => {
+        const {sent} = mount(() => Promise.resolve(answer({})), true);
+        await settle();
+        click(document.querySelector(".dropdown-select-btn")); click(document.querySelector(".dropdown-select-item"));
+        type(document.querySelector(".expandable-card-body input"), "Valid name");
+        save();
+        await settle();
+        const input = document.querySelector(".integration-field:last-child input");
+        assert.equal(document.activeElement, input);
+        assert.match(document.getElementById(input.getAttribute("aria-describedby")).textContent, /Fill in this field/);
+        assert.equal(sent.length, 0);
+    });
+
+    for (const [type, selector] of [["number", "input"], ["textarea", "textarea"], ["select", "select"], ["boolean", "input"]]) {
+        it(`associates the ${type} control with its own error instead of the label colour alone`, () => {
+            render(h(FormField, {type, label: "Example setting", error: true, errorMessage: "Invalid setting",
+                onChange: noop}));
+            const input = document.querySelector(`.form-field ${selector}`);
+            assert.equal(input.getAttribute("aria-invalid"), "true");
+            assert.equal(document.getElementById(input.getAttribute("aria-describedby")).textContent, "Invalid setting");
+            assert.equal(document.querySelector("label").htmlFor, input.id);
+        });
+    }
+
     for (const [language, translations] of [["de", german], ["ja", japanese]]) it(`renders ${language} feedback without raw keys or lost draft text`, async () => {
         i18n.addResourceBundle(language, "translation", translations); await i18n.changeLanguage(language);
         mount(() => Promise.resolve(answer({type: "PREVIEW_READ_ONLY"}, 403))); await settle(); edit(); save(); await settle();
@@ -78,7 +128,7 @@ describe("integration mutation feedback", () => {
     });
     it("identifies a typed preview refusal on creation", async () => {
         mount(() => Promise.resolve(answer({type: "PREVIEW_READ_ONLY"}, 403)), true); await settle();
-        click(document.querySelector(".dropdown-select-btn")); click(document.querySelector(".dropdown-select-item"));
+        createDraft();
         type(document.querySelector(".expandable-card-body input"), "New integration"); save(); await settle();
         assert.match(document.querySelector('[role="alert"]').textContent, /Couldn't save.*demo mode/);
     });

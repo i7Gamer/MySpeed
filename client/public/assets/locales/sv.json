@@ -533,6 +533,12 @@
   },
   "integrations": {
     "errors": {
+      "field_required": "Fyll i det här fältet.",
+      "field_length": "Använd högst {{max}} tecken.",
+      "field_format": "Använd det angivna formatet.",
+      "field_choice": "Välj ett värde i listan.",
+      "field_number": "Ange ett tal.",
+      "field_integer": "Ange ett heltal.",
       "save": "Kunde inte spara integrationen.",
       "delete": "Kunde inte ta bort integrationen.",
       "invalid": "Kontrollera integrationsinställningarna.",

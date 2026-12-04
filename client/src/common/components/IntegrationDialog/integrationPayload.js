@@ -22,6 +22,7 @@ const isEmpty = (value) => value === undefined || value === null || value === ""
  * "leave it as it is".
  */
 export const isValidDisplayName = (value) => isEmpty(value) || String(value).length <= TEXT_LIMIT;
+export const displayNameProblem = value => isValidDisplayName(value) ? null : {kind: "length", limit: TEXT_LIMIT};
 
 /**
  * Whether the card should mark this value as bad before trying to save it.
@@ -30,32 +31,35 @@ export const isValidDisplayName = (value) => isEmpty(value) || String(value).len
  * mirrors the server deliberately - see tests/client/integrationLimits.test.js,
  * which scans both sources so the next change to either has to move both.
  */
-export const isValidFieldValue = (field, value) => {
-    if (field.required && isEmpty(value)) return false;
-    if (isEmpty(value)) return true;
+export const integrationFieldProblem = (field, value) => {
+    if (field.required && isEmpty(value)) return {kind: "required"};
+    if (isEmpty(value)) return null;
 
-    if (field.regex && !new RegExp(field.regex).test(value)) return false;
+    if (field.regex && !new RegExp(field.regex).test(value)) return {kind: "format"};
 
-    if (field.type === "text" && String(value).length > TEXT_LIMIT) return false;
-    if (field.type === "textarea" && String(value).length > TEXTAREA_LIMIT) return false;
+    if (field.type === "text" && String(value).length > TEXT_LIMIT) return {kind: "length", limit: TEXT_LIMIT};
+    if (field.type === "textarea" && String(value).length > TEXTAREA_LIMIT) return {kind: "length", limit: TEXTAREA_LIMIT};
 
     // The same rule the server holds a select to: one of the field's own
     // options, or nothing - which the empty check above already let through.
-    if (field.type === "select" && !field.options?.includes(value)) return false;
+    if (field.type === "select" && !field.options?.includes(value)) return {kind: "choice"};
 
     if (field.type === "number") {
         const number = Number(value);
 
         // A field that declares `decimals` is compared against a stored
         // measurement rather than counted, so a fraction is legitimate for it.
-        if (field.decimals ? !Number.isFinite(number) : !Number.isInteger(number)) return false;
+        if (field.decimals ? !Number.isFinite(number) : !Number.isInteger(number))
+            return {kind: field.decimals ? "number" : "integer"};
 
-        if (field.min !== undefined && number < field.min) return false;
-        if (field.max !== undefined && number > field.max) return false;
+        if (field.min !== undefined && number < field.min) return {kind: "minimum", limit: field.min};
+        if (field.max !== undefined && number > field.max) return {kind: "maximum", limit: field.max};
     }
 
-    return true;
+    return null;
 };
+
+export const isValidFieldValue = (field, value) => integrationFieldProblem(field, value) === null;
 
 /**
  * The body a card sends when it is saved.

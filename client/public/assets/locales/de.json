@@ -533,6 +533,12 @@
   },
   "integrations": {
     "errors": {
+      "field_required": "Fülle dieses Feld aus.",
+      "field_length": "Verwende höchstens {{max}} Zeichen.",
+      "field_format": "Verwende das angegebene Format.",
+      "field_choice": "Wähle einen Wert aus der Liste.",
+      "field_number": "Gib eine Zahl ein.",
+      "field_integer": "Gib eine ganze Zahl ein.",
       "save": "Die Integration konnte nicht gespeichert werden.",
       "delete": "Die Integration konnte nicht gelöscht werden.",
       "invalid": "Überprüfe die Integrationseinstellungen.",

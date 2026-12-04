@@ -11,6 +11,7 @@ export const FormField = ({
     onChange,
     placeholder,
     error = false,
+    errorMessage,
     disabled = false,
     min,
     max,
@@ -19,14 +20,18 @@ export const FormField = ({
 }) => {
     const generatedId = useId();
     const inputId = id || generatedId;
+    const descriptionId = error && errorMessage ? `${inputId}-error` : undefined;
+    const invalid = error || undefined;
 
     return (
-        <div className="form-field">
+        <div className={`form-field${descriptionId ? " form-field-has-message" : ""}`}>
             <label htmlFor={inputId} className={error ? "form-field-error" : ""}>{label}</label>
 
             {type === "text" && (
                 <input
                     id={inputId}
+                    aria-invalid={invalid}
+                    aria-describedby={descriptionId}
                     type="text"
                     className={`form-field-input ${error ? "input-error" : ""}`}
                     value={value ?? ""}
@@ -44,6 +49,8 @@ export const FormField = ({
                 // values.
                 <NumberField
                     id={inputId}
+                    ariaInvalid={invalid}
+                    ariaDescribedBy={descriptionId}
                     className={`form-field-input ${error ? "input-error" : ""}`}
                     value={value ?? ""}
                     onChange={(next) => onChange(next === "" ? "" : Number(next))}
@@ -62,6 +69,8 @@ export const FormField = ({
             {type === "textarea" && (
                 <textarea
                     id={inputId}
+                    aria-invalid={invalid}
+                    aria-describedby={descriptionId}
                     className={`form-field-input form-field-textarea ${error ? "input-error" : ""}`}
                     value={value ?? ""}
                     onChange={(e) => onChange(e.target.value)}
@@ -87,6 +96,8 @@ export const FormField = ({
                 <span className="select-wrap">
                     <select
                         id={inputId}
+                        aria-invalid={invalid}
+                        aria-describedby={descriptionId}
                         className={`form-field-input select-field ${error ? "input-error" : ""}`}
                         value={value ?? ""}
                         onChange={(e) => onChange(e.target.value)}
@@ -109,11 +120,14 @@ export const FormField = ({
             {type === "boolean" && (
                 <ToggleSwitch
                     id={inputId}
+                    ariaInvalid={invalid}
+                    ariaDescribedBy={descriptionId}
                     checked={value ?? false}
                     onChange={onChange}
                     disabled={disabled}
                 />
             )}
+            {descriptionId && <p className="form-field-error-message" id={descriptionId}>{errorMessage}</p>}
         </div>
     );
 };

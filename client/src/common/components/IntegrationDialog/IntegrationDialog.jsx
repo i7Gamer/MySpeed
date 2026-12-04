@@ -13,7 +13,7 @@ import FormField from "@/common/components/FormField";
 import ExpandableCard from "@/common/components/ExpandableCard";
 import DropdownSelect from "@/common/components/DropdownSelect";
 import {renderableIntegrations} from "@/common/components/IntegrationDialog/renderableIntegrations";
-import {integrationPayload, isValidDisplayName, isValidFieldValue} from "@/common/components/IntegrationDialog/integrationPayload";
+import {displayNameProblem, integrationFieldProblem, integrationPayload} from "@/common/components/IntegrationDialog/integrationPayload";
 import {appendVariable, variableToken} from "@/common/components/IntegrationDialog/templateVariables";
 import {integrationPlaceholder, integrationTitle} from "@/common/utils/InvariantText";
 import {languages} from "@/i18n";
@@ -29,6 +29,20 @@ const HTTP_BAD_REQUEST = 400;
 const HTTP_UNAUTHORIZED = 401;
 const HTTP_FORBIDDEN = 403;
 const PREVIEW_READ_ONLY = "PREVIEW_READ_ONLY";
+
+const fieldErrorMessage = (problem) => {
+    switch (problem?.kind) {
+        case "required": return t("integrations.errors.field_required");
+        case "length": return t("integrations.errors.field_length", {max: problem.limit});
+        case "format": return t("integrations.errors.field_format");
+        case "choice": return t("integrations.errors.field_choice");
+        case "number": return t("integrations.errors.field_number");
+        case "integer": return t("integrations.errors.field_integer");
+        case "minimum": return `${t("statistics.values.min")}: ${problem.limit}`;
+        case "maximum": return `${t("statistics.values.max")}: ${problem.limit}`;
+        default: return undefined;
+    }
+};
 
 // Keep arbitrary response text (and potentially submitted secrets) out of the UI.
 const mutationError = async (response) => {
@@ -67,6 +81,7 @@ const IntegrationCard = ({integration, integrationDef, onRemove, onUpdate, confi
     const [saveConfirmed, setSaveConfirmed] = useState(false);
     const [deleteConfirmed, setDeleteConfirmed] = useState(false);
     const [error, setError] = useState(null);
+    const [expanded, setExpanded] = useState(Boolean(integration.isNew));
     const [lastActivity, setLastActivity] = useState(generateRelativeTime(integration.lastActivity));
 
     /*
@@ -84,8 +99,18 @@ const IntegrationCard = ({integration, integrationDef, onRemove, onUpdate, confi
     const deleteTimer = useRef(null);
     const draftRevision = useRef(0);
     const feedbackRevision = useRef(0);
+    const bodyRef = useRef(null);
+    const focusAfterExpand = useRef(false);
     const mounted = useRef(true);
     const current = () => mounted.current && session.active;
+
+    const focusFirstError = () => bodyRef.current?.querySelector('[aria-invalid="true"]')?.focus();
+    useLayoutEffect(() => {
+        if (expanded && focusAfterExpand.current) {
+            focusAfterExpand.current = false;
+            focusFirstError();
+        }
+    }, [expanded]);
 
     useEffect(() => {
         mounted.current = true;
@@ -110,7 +135,9 @@ const IntegrationCard = ({integration, integrationDef, onRemove, onUpdate, confi
         setSaveConfirmed(false);
     };
 
-    const isValidInput = (field) => isValidFieldValue(field, fields[field.name]);
+    const nameProblem = displayNameProblem(displayName);
+    const fieldProblems = new Map(integrationDef.fields.map(field =>
+        [field.name, integrationFieldProblem(field, fields[field.name])]));
 
     /**
      * The entries of a select: the server's options - for the language
@@ -165,6 +192,14 @@ const IntegrationCard = ({integration, integrationDef, onRemove, onUpdate, confi
         // while a run is live, cleared in the finally so a refused save does
         // not wedge the card shut.
         if (saving) return;
+        if (nameProblem || [...fieldProblems.values()].some(Boolean)) {
+            if (expanded) focusFirstError();
+            else {
+                focusAfterExpand.current = true;
+                setExpanded(true);
+            }
+            return;
+        }
         setSaving(true);
         const submittedRevision = draftRevision.current;
         const submittedFeedback = ++feedbackRevision.current;
@@ -260,7 +295,8 @@ const IntegrationCard = ({integration, integrationDef, onRemove, onUpdate, confi
                     </button>
                 )}
             </>}
-            defaultExpanded={integration.isNew || false} error={Boolean(error)} success={saveConfirmed}
+            expanded={expanded} onExpandedChange={setExpanded} bodyRef={bodyRef}
+            error={Boolean(error)} success={saveConfirmed}
             feedback={error && <p role="alert" className="integration-mutation-error">
                 {t(error.operation === "delete" ? "integrations.errors.delete" : "integrations.errors.save")}
                 {error.reason && <> {t(error.reason)}</>}
@@ -271,13 +307,14 @@ const IntegrationCard = ({integration, integrationDef, onRemove, onUpdate, confi
                 name stored before the server capped it failed each one with a
                 generic error over a field the operator never touched. */}
             <FormField label={t("integrations.display_name")} type="text" value={displayName}
-                error={!isValidDisplayName(displayName)}
+                error={Boolean(nameProblem)} errorMessage={fieldErrorMessage(nameProblem)}
                 onChange={(v) => { setDisplayName(v); draftRevision.current++; setUnsavedChanges(true); setSaveConfirmed(false); }} placeholder={t("integrations.display_name")}/>
             {integrationDef.fields.map((field) => (
                 <div key={field.name} className="integration-field">
                     <FormField label={getLabel(field.name)}
                         type={field.type} value={fields[field.name]} onChange={(value) => updateField(field.name, value)}
-                        placeholder={getPlaceholder(field.name)} error={!isValidInput(field)}
+                        placeholder={getPlaceholder(field.name)} error={Boolean(fieldProblems.get(field.name))}
+                        errorMessage={fieldErrorMessage(fieldProblems.get(field.name))}
                         min={field.min} max={field.max} decimals={field.decimals}
                         options={field.type === "select" ? selectOptions(field) : undefined}/>
                     {/* Only a template carries a list, and the list is the
