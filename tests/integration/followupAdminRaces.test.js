@@ -13,7 +13,7 @@ const deferred = () => {
     const promise = new Promise(done => { resolve = done; });
     return {promise, resolve};
 };
-let server, configModel, targetsModel, tokenModel, tokens, session, setup, policy, timer;
+let server, configModel, targetsModel, tokenModel, tokens, session, setup, policy, timer, readSessionResetEpoch;
 before(async () => {
     server = await bootServer();
     configModel = (await import('../../server/models/Config.js')).default;
@@ -21,6 +21,7 @@ before(async () => {
     tokenModel = (await import('../../server/models/ApiTokens.js')).default;
     tokens = await import('../../server/controller/tokens.js');
     session = await import('../../server/util/session.js');
+    ({readSessionResetEpoch} = await import('../../server/util/sessionResetEpoch.js'));
     setup = await import('../../server/util/setupToken.js');
     policy = await import('../../server/util/authPolicy.js');
     timer = await import('../../server/tasks/timer.js');
@@ -85,7 +86,7 @@ describe('current authorization snapshots', {timeout: TEST_TIMEOUT_MS}, () => {
         it(`read fallback sees ${change} while bcrypt is pending without revoking valid sessions`, async () => {
             await setConfig(server.config, 'password', PASSWORD);
             await setConfig(server.config, 'passwordLevel', 'read');
-            const cookie = session.createSession();
+            const cookie = session.createSession(await readSessionResetEpoch());
             const revision = policy.authPolicyRevision();
             const original = bcrypt.compare;
             const entered = deferred(), release = deferred();
@@ -112,7 +113,7 @@ describe('current authorization snapshots', {timeout: TEST_TIMEOUT_MS}, () => {
             } finally { release.resolve(); }
             assert.equal((await pending).status, change.startsWith('failed') ? 200 : 401);
             assert.equal(policy.authPolicyRevision() === revision, change.startsWith('failed'));
-            assert.equal(session.isValidSession(cookie), true);
+            assert.equal(await session.hasCurrentSession([cookie], readSessionResetEpoch), true);
             assert.equal((await api(server.baseUrl, '/tokens', {headers: {cookie: `${session.SESSION_COOKIE}=${cookie}`}})).status, 200);
         });
     }
@@ -247,7 +248,7 @@ describe('administrative entity mutation ownership', {timeout: TEST_TIMEOUT_MS},
         it(`queues creations behind a ${fails ? 'failed' : 'successful'} reset and preserves rollback state`, async () => {
             await tokens.create('original');
             const row = await seedTarget({name: 'original'});
-            const cookie = session.createSession();
+            const cookie = session.createSession(await readSessionResetEpoch());
             const revision = policy.authPolicyRevision();
             const entered = deferred(), release = deferred();
             const originalDestroy = tokenModel.destroy.bind(tokenModel);
@@ -274,7 +275,7 @@ describe('administrative entity mutation ownership', {timeout: TEST_TIMEOUT_MS},
             assert.equal((await newToken).status, 201);
             assert.equal((await rename).status, fails ? 200 : 404);
             assert.equal(await tokenModel.count(), fails ? 2 : 1);
-            assert.equal(session.isValidSession(cookie), fails);
+            assert.equal(await session.hasCurrentSession([cookie], readSessionResetEpoch), fails);
             assert.equal(policy.authPolicyRevision() === revision, fails);
         });
     }

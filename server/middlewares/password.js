@@ -4,7 +4,8 @@ import { readPasswords } from '../util/passwordHeader.js';
 import { announceSetupToken, matchesSetupToken } from '../util/setupToken.js';
 import { isLoopbackRequest, namesForeignOrigin, namesLoopbackHost } from '../util/clientAddress.js';
 import { clientKey } from '../util/clientKey.js';
-import { isValidSession, sessionGeneration, SESSION_COOKIE } from '../util/session.js';
+import { hasCurrentSession, sessionGeneration, SESSION_COOKIE } from '../util/session.js';
+import { readSessionResetEpoch } from '../util/sessionResetEpoch.js';
 import { authPolicyRevision } from '../util/authPolicy.js';
 import { trustedProxyUser } from '../util/trustedProxyAuth.js';
 import { readCookies } from '../util/cookies.js';
@@ -449,11 +450,11 @@ export default (allowViewAccess) => async (req, res, next) => {
 
     // A session costs no bcrypt comparison and cannot be read by script on the
     // page, which is the whole reason the client no longer keeps the password.
-    // Checked before anything else so the common request does no work at all.
+    // Recognized tokens verify the shared reset epoch; no password is compared.
     // Every value the browser sent, not the first: under BASE_PATH it can hold
     // a cookie at two paths, and the longest-path one being stale must not
     // hide a live session one entry along.
-    if (readCookies(req, SESSION_COOKIE).some(isValidSession)) {
+    if (await hasCurrentSession(readCookies(req, SESSION_COOKIE), readSessionResetEpoch)) {
         req.viewMode = false;
         return next();
     }
@@ -461,7 +462,7 @@ export default (allowViewAccess) => async (req, res, next) => {
     // A proxy the operator has vouched for already signed this caller in
     // (upstream #767: Authelia, Authentik, forward-auth setups). The check is
     // pure - socket address against the configured proxies, header present -
-    // so like the session it costs no database read and no comparison, and an
+    // so it costs no database read and no comparison, and an
     // unconfigured instance never reaches this either: the trusted header
     // admits the caller before handleUnconfigured would ask for the setup
     // token, which is right, because the proxy has done the asking.

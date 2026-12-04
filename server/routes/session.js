@@ -2,12 +2,15 @@ import express from 'express';
 import { comparePassword } from '../util/passwordComparison.js';
 import * as config from '../controller/config.js';
 import { matchesSetupToken } from '../util/setupToken.js';
-import { createSession, destroySession, isValidSession, sessionGeneration, SESSION_COOKIE, SESSION_MAX_AGE_SECONDS } from '../util/session.js';
+import { createSession, destroySession, hasCurrentSession, sessionGeneration, SESSION_COOKIE, SESSION_MAX_AGE_SECONDS } from '../util/session.js';
+import { readSessionResetEpoch } from '../util/sessionResetEpoch.js';
 import { expiredCookies, readCookies, serialiseCookie } from '../util/cookies.js';
 import {
     ATTEMPT_BUSY, ATTEMPT_LOCKED_OUT, clearFailedAttempts, reserveAttempt
 } from '../middlewares/password.js';
 import { PASSWORD_REQUIRED, SERVER_BUSY, SETUP_TOKEN_REQUIRED, TOO_MANY_ATTEMPTS } from '../util/authOutcome.js';
+
+import { isForeignSessionWrite } from "../util/browserCookieOrigin.js";
 
 const app = express.Router();
 
@@ -48,9 +51,13 @@ app.post("/", async (req, res) => {
     let valid = false;
     let compared = false;
     let unconfigured;
+    let resetEpoch;
     const generation = sessionGeneration();
 
     try {
+        // Capture before reading the credential: never bind an old comparison
+        // to an epoch first observed after another process cleared it.
+        resetEpoch = await readSessionResetEpoch();
         const passwordHash = await config.getValue("password");
         unconfigured = passwordHash === config.NO_PASSWORD;
 
@@ -79,14 +86,15 @@ app.post("/", async (req, res) => {
 
     // No await between this check and issuing the cookie: a committed password
     // change must not be followed by a session checked against its predecessor.
-    if (generation !== sessionGeneration()) return res.status(401).json({
+    const currentEpoch = await readSessionResetEpoch();
+    if (resetEpoch !== currentEpoch || generation !== sessionGeneration()) return res.status(401).json({
         message: "Authentication changed while signing in. Please try again",
         type: unconfigured ? SETUP_TOKEN_REQUIRED : PASSWORD_REQUIRED
     });
 
     clearFailedAttempts(req);
 
-    res.setHeader("Set-Cookie", serialiseCookie(SESSION_COOKIE, createSession(), {
+    res.setHeader("Set-Cookie", serialiseCookie(SESSION_COOKIE, createSession(resetEpoch), {
         req,
         maxAge: SESSION_MAX_AGE_SECONDS,
         secure: req.secure
@@ -96,13 +104,19 @@ app.post("/", async (req, res) => {
 });
 
 /** Whether this browser already holds a usable session. */
-app.get("/", (req, res) => res.json({active: readCookies(req, SESSION_COOKIE).some(isValidSession)}));
+app.get("/", async (req, res) => res.json({
+    active: await hasCurrentSession(readCookies(req, SESSION_COOKIE), readSessionResetEpoch)
+}));
 
 app.delete("/", (req, res) => {
     // Every id the browser sent, not the first. Under BASE_PATH this instance
     // answers on two routes and can have written a cookie at each, so a browser
     // may hold two live sessions - and destroying one of them is a sign-out that
     // reports success while the next request is still authenticated.
+    // Do not emit expiring Set-Cookie headers for a foreign-origin sign-out.
+    if (isForeignSessionWrite(req))
+        return res.status(403).json({message: "Sign out from this dashboard."});
+
     for (const token of readCookies(req, SESSION_COOKIE)) destroySession(token);
 
     // Max-Age=0 is what actually removes it from the browser, at every scope a

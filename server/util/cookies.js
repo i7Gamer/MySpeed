@@ -1,3 +1,5 @@
+import { isForeignSessionWrite } from "./browserCookieOrigin.js";
+import { SESSION_COOKIE } from "./session.js";
 import { basePath } from "../middlewares/basePath.js";
 
 /**
@@ -20,6 +22,11 @@ import { basePath } from "../middlewares/basePath.js";
  * standing behind it in the same header.
  */
 export const readCookies = (req, name) => {
+    // SameSite=Strict does not separate sibling origins. Do not hand the
+    // authentication layer an ambient session for another origin's write;
+    // non-cookie credentials are still evaluated by their own policies.
+    if (name === SESSION_COOKIE && isForeignSessionWrite(req)) return [];
+
     const header = req.headers?.cookie;
     if (typeof header !== "string") return [];
 
@@ -118,9 +125,8 @@ export const cookiePath = (req) => {
  * Builds the Set-Cookie value.
  *
  * HttpOnly is the entire reason this exists - it is what puts the credential
- * out of reach of any script on the page. SameSite=Strict is what stops the
- * cookie turning every state-changing endpoint into a CSRF target now that a
- * browser attaches it automatically. Secure is set only on a secure request, so
+ * out of reach of any script on the page. SameSite=Strict limits transmission across sites;
+ * the request-side origin check also covers distinct origins on the same site. Secure is set only on a secure request, so
  * a plain-HTTP LAN install still works.
  *
  * Path follows BASE_PATH, and it is the one attribute here that was not already

@@ -19,6 +19,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import * as interfaces from '../util/loadInterfaces.js';
 import { destroyAllSessions } from '../util/session.js';
+import { rotateSessionResetEpoch, SESSION_RESET_EPOCH_KEY } from '../util/sessionResetEpoch.js';
 import * as pauseController from './pause.js';
 import { QUIET_HOURS_OFF, isValidTimeOfDay, parseTimeOfDay } from '../util/quietHours.js';
 import { isKnownTimeZone } from '../util/timezone.js';
@@ -356,9 +357,7 @@ export const insertDefaults = async (transaction = undefined) => {
     await config.bulkCreate(insert, {validate: true, transaction});
 }
 
-export const listAll = async () => {
-    return await config.findAll();
-}
+export const listAll = () => config.findAll({where: {key: {[Op.ne]: SESSION_RESET_EPOCH_KEY}}});
 
 export const getValue = async (key) => {
     return (await config.findByPk(key))?.value;
@@ -647,7 +646,7 @@ export const exportConfig = async ({includeSecrets = false} = {}) => {
     let obj = {};
     obj.config = {};
 
-    let configValues = await config.findAll();
+    let configValues = await listAll();
     for (let i = 0; i < configValues.length; i++) {
         // `interface` is this host's own network adapter. It does not transfer
         // to another machine, and validateInput would reject the unknown name
@@ -1244,6 +1243,9 @@ export const factoryReset = () => mutateAdminEntities(async () => {
     await db.transaction(async (transaction) => {
         await config.destroy({where: {}, transaction});
         await insertDefaults(transaction);
+        // Never return to the missing (pre-first-reset) epoch and revive old
+        // tokens held by another server process using the same database.
+        await rotateSessionResetEpoch(transaction);
         await node.destroy({where: {}, transaction});
         await recommendations.destroy({where: {}, transaction});
         await integration.destroy({where: {}, transaction});

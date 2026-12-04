@@ -29,11 +29,13 @@ let generation = 0;
 export const sessionGeneration = () => generation;
 
 const prune = (now) => {
-    for (const [token, expiresAt] of sessions)
+    for (const [token, {expiresAt}] of sessions)
         if (now >= expiresAt) sessions.delete(token);
 };
 
-export const createSession = () => {
+export const createSession = (resetEpoch) => {
+    if (resetEpoch !== null && (typeof resetEpoch !== "string" || resetEpoch === ""))
+        throw new TypeError("A session requires the reset epoch observed at sign-in");
     const now = Date.now();
     prune(now);
 
@@ -42,23 +44,36 @@ export const createSession = () => {
     if (sessions.size >= MAX_SESSIONS) sessions.delete(sessions.keys().next().value);
 
     const token = crypto.randomBytes(TOKEN_BYTES).toString("hex");
-    sessions.set(token, now + SESSION_TTL_MS);
+    sessions.set(token, {expiresAt: now + SESSION_TTL_MS, resetEpoch});
 
     return token;
 };
 
-export const isValidSession = (token) => {
+const isLiveSession = (token) => {
     if (typeof token !== "string" || token === "") return false;
 
-    const expiresAt = sessions.get(token);
-    if (expiresAt === undefined) return false;
+    const record = sessions.get(token);
+    if (record === undefined) return false;
 
-    if (Date.now() >= expiresAt) {
+    if (Date.now() >= record.expiresAt) {
         sessions.delete(token);
         return false;
     }
 
     return true;
+};
+
+// An unrecognized cookie never costs a database read. A live token does:
+// process-local revocation alone cannot see a recovery command elsewhere.
+export const hasCurrentSession = async (tokens, readResetEpoch) => {
+    if (!tokens.some(isLiveSession)) return false;
+    const currentEpoch = await readResetEpoch();
+    return tokens.some(token => {
+        if (!isLiveSession(token)) return false; // re-check after the read
+        if (sessions.get(token).resetEpoch === currentEpoch) return true;
+        sessions.delete(token);
+        return false;
+    });
 };
 
 export const destroySession = (token) => {

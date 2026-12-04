@@ -1,4 +1,5 @@
 import { Sequelize } from 'sequelize';
+import { isPreviewInstance } from '../util/previewMode.js';
 import sqlite3Shim from '../util/bun-sqlite-shim.js';
 
 /**
@@ -53,6 +54,10 @@ Sequelize.DATE.prototype._stringify = (date) => {
 let db;
 
 if (process.env.DB_TYPE === "mysql") {
+    // Only SQLite has a separate preview store. Never open the configured
+    // operator database for the anonymous demo, even if credentials are set.
+    if (isPreviewInstance())
+        throw new Error("PREVIEW_MODE requires SQLite: set DB_TYPE=sqlite or unset it for this demo.");
 
     if (!process.env.DB_NAME || !process.env.DB_PASS || !process.env.DB_USER)
         throw new Error("Missing database environment variables");
