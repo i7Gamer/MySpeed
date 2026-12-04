@@ -15,16 +15,16 @@ afterEach(async () => {cleanup(); globalThis.fetch = originalFetch; await i18n.c
 const answer = (body, status = 200) => new Response(JSON.stringify(body), {status});
 const deferred = () => {let resolve, reject; const promise = new Promise((yes, no) => {resolve = yes; reject = no;}); return {promise, resolve, reject};};
 const document = window.document;
-const definitions = {webhook: {fields: [{name: "url", type: "text"}, {name: "secret", type: "text", secret: true, required: true}]}};
+const definitions = {webhook: {fields: [{name: "url", type: "text"}, {name: "secret", type: "text", secret: true, required: true, regex: "^.{3,}$"}]}};
 const row = {id: 7, name: "webhook", displayName: "Stored integration", data: {url: "https://example.org", secret: "stored credential"}};
-const mount = (mutation, create = false) => {
+const mount = (mutation, create = false, existing = row, previewMode = false) => {
     let setOpen; const sent = [];
     globalThis.fetch = (url, init) => {
-        if (init.method !== "GET") {sent.push(init); return mutation(init);}
-        return Promise.resolve(answer(String(url).endsWith("/active") ? create ? [] : [row] : definitions));
+        if (init.method !== "GET") {sent.push({...init, url: String(url)}); return mutation(init);}
+        return Promise.resolve(answer(String(url).endsWith("/active") ? create ? [] : [existing] : definitions));
     };
     const Harness = () => {const [open, updateOpen] = useState(true); setOpen = updateOpen;
-        return h(ConfigContext.Provider, {value: [{previewMode: false}, noop]}, h(NodeContext.Provider, {value: [[], noop, 0]}, h(IntegrationDialog, {open, onClose: noop})));};
+        return h(ConfigContext.Provider, {value: [{previewMode}, noop]}, h(NodeContext.Provider, {value: [[], noop, 0]}, h(IntegrationDialog, {open, onClose: noop})));};
     render(h(Harness)); return {sent, open: value => act(() => setOpen(value))};
 };
 const type = (input, value) => act(() => {Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value").set.call(input, value); input.dispatchEvent(new window.Event("input", {bubbles: true}));});
@@ -84,6 +84,71 @@ describe("integration mutation feedback", () => {
         assert.equal(document.activeElement, input);
         assert.match(document.getElementById(input.getAttribute("aria-describedby")).textContent, /Fill in this field/);
         assert.equal(sent.length, 0);
+    });
+
+    it("lets the server explain a refused edit when an existing required secret was redacted", async () => {
+        const redacted = {...row, secretsRedacted: true, data: {...row.data, secret: null}};
+        const {sent} = mount(() => Promise.resolve(answer({type: "PREVIEW_READ_ONLY"}, 403)), false, redacted);
+        await settle();
+        edit();
+        save();
+        await settle();
+
+        assert.deepEqual(sent.map(({method, url}) => [method, url]), [["PATCH", "/api/integrations/7"]],
+            "redaction must not block the request before the server can explain it");
+        assert.equal(JSON.parse(sent[0].body).integration_name, "My draft");
+        const input = document.querySelector(".integration-field:last-child input");
+        assert.equal(input.value, "");
+        assert.equal(input.getAttribute("aria-invalid"), null);
+        assert.equal(input.getAttribute("aria-describedby"), null);
+        assert.match(document.querySelector('[role="alert"]')?.textContent ?? "", /Couldn't save.*demo mode/);
+        assert.equal(document.querySelector(".expandable-card-body input").value, "My draft");
+    });
+
+    it("shows a redacted secret without a field error and still hides Save in preview", async () => {
+        const redacted = {...row, secretsRedacted: true, data: {...row.data, secret: null}};
+        const {sent} = mount(() => Promise.resolve(answer({})), false, redacted, true);
+        await settle();
+        edit();
+
+        assert.equal(document.querySelector(".save-btn"), null);
+        assert.equal(document.querySelector(".delete-btn"), null);
+        const input = document.querySelector(".integration-field:last-child input");
+        assert.equal(input.value, "");
+        assert.equal(input.getAttribute("aria-invalid"), null);
+        assert.equal(sent.length, 0);
+    });
+
+    it("blocks and focuses an existing blank required secret when the row is not redacted", async () => {
+        const ordinary = {...row, secretsRedacted: false, data: {...row.data, secret: null}};
+        const {sent} = mount(() => Promise.resolve(answer({})), false, ordinary);
+        await settle();
+        edit();
+        save();
+        await settle();
+
+        const input = document.querySelector(".integration-field:last-child input");
+        assert.equal(sent.length, 0);
+        assert.equal(input.getAttribute("aria-invalid"), "true");
+        assert.equal(document.activeElement, input);
+        assert.match(document.getElementById(input.getAttribute("aria-describedby")).textContent, /Fill in this field/);
+    });
+
+    it("still blocks and focuses a malformed secret entered into a redacted card", async () => {
+        const redacted = {...row, secretsRedacted: true, data: {...row.data, secret: null}};
+        const {sent} = mount(() => Promise.resolve(answer({})), false, redacted);
+        await settle();
+        edit();
+        const input = document.querySelector(".integration-field:last-child input");
+        type(input, "x");
+        save();
+        await settle();
+
+        assert.equal(sent.length, 0);
+        assert.equal(input.getAttribute("aria-invalid"), "true");
+        assert.equal(document.activeElement, input);
+        assert.equal(document.getElementById(input.getAttribute("aria-describedby")).textContent,
+            i18n.t("integrations.errors.field_format"));
     });
 
     for (const [type, selector] of [["number", "input"], ["textarea", "textarea"], ["select", "select"], ["boolean", "input"]]) {

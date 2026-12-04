@@ -92,6 +92,38 @@ describe("a demo instance", () => {
         assert.equal(telegram.data.token, null, "the bot token reached an anonymous visitor");
     });
 
+    it("marks only the redacted active rows without changing authorization or backup shape", async () => {
+        const normal = await asVisitor("/integrations/active");
+        assert.equal(normal.status, 200);
+        const stored = normal.body.find((row) => row.name === "telegram");
+        assert.equal(stored.data.token, TELEGRAM_TOKEN);
+        assert.equal(Object.hasOwn(stored, "secretsRedacted"), false);
+
+        const backup = await asVisitor("/storage/config");
+        assert.equal(backup.status, 200);
+        assert.equal(backup.body.secretsRedacted, true);
+        const exported = backup.body.integrations.find((row) => row.name === "telegram");
+        assert.equal(exported.data.token, null);
+        assert.equal(Object.hasOwn(exported, "secretsRedacted"), false, "the marker stays on the backup envelope");
+
+        const preview = await onDemo("/integrations/active");
+        assert.equal(preview.status, 200);
+        const redacted = preview.body.find((row) => row.id === stored.id);
+        assert.equal(redacted.data.token, null);
+        assert.equal(redacted.data.chat_id, CHAT_ID);
+        assert.equal(redacted.displayName, stored.displayName);
+        assert.equal(redacted.secretsRedacted, true, "the live dialog needs to distinguish redaction from missing input");
+
+        const refused = await api(server.baseUrl, `/integrations/${stored.id}`, {
+            method: "PATCH", headers: {"content-type": "application/json"},
+            body: JSON.stringify({integration_name: "Test draft"})
+        });
+        assert.equal(refused.status, 403);
+        assert.equal(refused.body.type, "PREVIEW_READ_ONLY");
+        const after = await onDemo("/integrations/active");
+        assert.equal(after.body.find((row) => row.id === stored.id).displayName, stored.displayName);
+    });
+
     // The shape is what the dialog renders from, and a demo exists to be
     // looked at - so the credential is blanked rather than the row withheld.
     it("keeps the rest of the row so the dialog still draws it", async () => {

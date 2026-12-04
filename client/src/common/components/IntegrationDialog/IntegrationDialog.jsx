@@ -136,8 +136,12 @@ const IntegrationCard = ({integration, integrationDef, onRemove, onUpdate, confi
     };
 
     const nameProblem = displayNameProblem(displayName);
-    const fieldProblems = new Map(integrationDef.fields.map(field =>
-        [field.name, integrationFieldProblem(field, fields[field.name])]));
+    const fieldProblems = new Map(integrationDef.fields.map(field => {
+        const problem = integrationFieldProblem(field, fields[field.name]);
+        // A blank secret on an explicitly redacted row was withheld, not left incomplete by the editor.
+        const withheld = integration.secretsRedacted === true && field.secret === true && problem?.kind === "required";
+        return [field.name, withheld ? null : problem];
+    }));
 
     /**
      * The entries of a select: the server's options - for the language
