@@ -12,6 +12,7 @@ import { SCOPE_RUN } from '../util/tokenScopes.js';
 import previewReadOnly from '../middlewares/previewReadOnly.js';
 import { ALL_TIME_RANGE, parseDateRange } from '../util/dateRange.js';
 import { resolveTimezone } from '../util/timezone.js';
+import { StatisticsCapacityError } from '../util/statisticsBudget.js';
 import { stripConnectionIdentity } from '../util/connectionIdentity.js';
 import { isUntrustedReader } from '../util/untrustedReader.js';
 import { streamCsv, streamJsonArray } from '../util/exportStream.js';
@@ -332,10 +333,15 @@ app.get("/statistics", password(true), async (req, res) => {
      * keyed by ids has no field in common with a statistics payload, but it has
      * no field that says what it is either.
      */
-    if (targets !== undefined)
-        return res.json({byTarget: await tests.listStatisticsByTarget(range, targets.ids, options)});
-
-    res.json(await tests.listStatistics(range, {...options, target}));
+    try {
+        if (targets !== undefined)
+            return res.json({byTarget: await tests.listStatisticsByTarget(range, targets.ids, options)});
+        return res.json(await tests.listStatistics(range, {...options, target}));
+    } catch (error) {
+        if (!(error instanceof StatisticsCapacityError)) throw error;
+        if (error.status === 503) res.set("Retry-After", "1");
+        return res.status(error.status).json({message: error.message, code: error.code});
+    }
 });
 
 app.get("/export", password(true), async (req, res) => {

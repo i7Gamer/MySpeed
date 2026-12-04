@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { get } from 'node:https';
+import { Transform } from 'node:stream';
 import { createHash, randomBytes } from 'node:crypto';
 import { lazyImport } from '../lazyImport.js';
 
@@ -90,14 +91,23 @@ export const DOWNLOAD_IDLE_TIMEOUT = 60000;
 // eventually get an answer even from a transfer that never completes.
 export const DOWNLOAD_TIMEOUT = 10 * DOWNLOAD_IDLE_TIMEOUT;
 
+// A digest establishes identity only after the complete asset arrives. Bound
+// the temporary file for both bare binaries and archives; an absent or wrong
+// Content-Length must not bypass the streaming check.
+const MAX_PROVIDER_DOWNLOAD_BYTES = 64 * 1024 * 1024;
+
 // `client` is injectable so the redirect handling is testable without the
 // network; callers pass nothing and get node:https.
 export const downloadToFile = (url, destPath, {redirectsLeft = MAX_DOWNLOAD_REDIRECTS,
-    client = get, timeoutMs = DOWNLOAD_TIMEOUT} = {}) =>
+    client = get, timeoutMs = DOWNLOAD_TIMEOUT, maxBytes = MAX_PROVIDER_DOWNLOAD_BYTES} = {}) =>
     new Promise((resolve, reject) => {
+        if (!Number.isSafeInteger(maxBytes) || maxBytes < 0 || maxBytes > MAX_PROVIDER_DOWNLOAD_BYTES)
+            return reject(new RangeError("Invalid provider download byte limit"));
+        const overLimit = () => new Error(`Download failed: ${url} exceeds the ${maxBytes} byte limit`);
         let settled = false;
         let response;
         let writeStream;
+        let meter;
         const requests = new Set();
 
         const fail = (error) => {
@@ -107,6 +117,7 @@ export const downloadToFile = (url, destPath, {redirectsLeft = MAX_DOWNLOAD_REDI
 
             for (const request of requests) request.destroy?.();
             response?.destroy?.();
+            meter?.destroy();
             // Wait for the descriptor to close before unlinking on Windows.
             // A newly-created stream may still be opening its file when the
             // deadline fires; removing it earlier can leave a late partial file.
@@ -168,6 +179,17 @@ export const downloadToFile = (url, destPath, {redirectsLeft = MAX_DOWNLOAD_REDI
                     res.resume();
                     return fail(new Error(`Download failed: ${url} returned ${res.statusCode}`));
                 }
+                if (Number(res.headers?.["content-length"]) > maxBytes) return fail(overLimit());
+
+                let received = 0;
+                meter = new Transform({
+                    transform(chunk, _encoding, callback) {
+                        if (chunk.length > maxBytes - received) return callback(overLimit());
+                        received += chunk.length;
+                        callback(null, chunk);
+                    }
+                });
+                meter.on('error', fail);
                 writeStream = fs.createWriteStream(destPath);
                 writeStream.on('finish', () => {
                     if (settled) return;
@@ -176,7 +198,8 @@ export const downloadToFile = (url, destPath, {redirectsLeft = MAX_DOWNLOAD_REDI
                     resolve();
                 });
                 writeStream.on('error', fail);
-                res.pipe(writeStream);
+                meter.pipe(writeStream);
+                res.pipe(meter);
             });
 
             requests.add(request);

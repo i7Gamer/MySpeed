@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {buildStatistics, columnsOf, statisticsOver, StatisticsColumns} from '../../server/util/statistics.js';
 import {buildStatistics as referenceStatistics} from '../helpers/statisticsReference.js';
 import {zoneFromName} from '../../server/util/timezone.js';
+import {createStatisticsBudget} from '../../server/util/statisticsBudget.js';
 
 /*
  * The columnar aggregation against a frozen copy of the row-object one it
@@ -146,5 +147,61 @@ describe('StatisticsColumns', () => {
             {first: Date.parse('2025-01-01T00:00:00.000Z'), last: Date.parse('2025-01-02T00:00:00.000Z')});
         assert.equal(columnsOf([{created: 'garbage'}]).extent(), null);
         assert.equal(columnsOf([]).extent(), null);
+    });
+});
+
+describe("bounded statistics columns", () => {
+    const ordinary = {created: '2000-01-01T00:00:00.000Z', error: null, targetId: 1};
+    const reject = () => { throw new Error("fixture budget reached"); };
+    it("checks capacity before the first allocation", () => {
+        assert.throws(() => new StatisticsColumns(3, reject), /fixture budget/);
+    });
+    it("checks later growth before accepting a row", () => {
+        let claims = 0;
+        const columns = new StatisticsColumns(1, () => { if (claims++ > 0) reject(); });
+        columns.append(ordinary);
+        assert.throws(() => columns.append(ordinary), /fixture budget/);
+        assert.equal(columns.length, 1);
+    });
+    it("charges distinct retained text, but not duplicate error records", () => {
+        const costs = [];
+        const columns = new StatisticsColumns(4, (cost) => costs.push(cost));
+        const record = {...ordinary, provider: "demo", error: "miss"};
+        columns.append(record);
+        const beforeRepeat = costs.length;
+        columns.append(record);
+        assert.equal(costs.length, beforeRepeat, "interned error and provider are not charged twice");
+        columns.append({...record, error: "another"});
+        assert.ok(costs.length > beforeRepeat, "new retained text costs part of the same budget");
+    });
+});
+
+describe("statistics admissions share bounded capacity", () => {
+    it("distinguishes a single oversized query from contention and releases on every exit", async () => {
+        const admit = createStatisticsBudget({bytes: 4, activeLimit: 2});
+        const release = Promise.withResolvers();
+        const held = admit(async reserve => { reserve(3); await release.promise; });
+        try {
+            await assert.rejects(admit(reserve => reserve(2)), {code: "STATISTICS_BUSY", status: 503});
+            await assert.rejects(admit(reserve => reserve(5)), {code: "STATISTICS_RANGE_TOO_LARGE", status: 422});
+            await assert.rejects(admit(reserve => { reserve(1); throw new Error("fixture"); }), /fixture/);
+            await admit(reserve => reserve(1));
+        } finally {
+            release.resolve();
+            await held;
+        }
+        await admit(reserve => reserve(4));
+    });
+    it("does not queue another job even before the active job reserves any rows", async () => {
+        const admit = createStatisticsBudget({bytes: 4, activeLimit: 1});
+        const release = Promise.withResolvers();
+        const held = admit(() => release.promise);
+        try {
+            await assert.rejects(admit(() => assert.fail("busy work must not start")), {code: "STATISTICS_BUSY"});
+        } finally {
+            release.resolve();
+            await held;
+        }
+        await admit(reserve => reserve(4));
     });
 });

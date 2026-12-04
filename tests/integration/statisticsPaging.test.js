@@ -1,9 +1,10 @@
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { Op } from "sequelize";
-import { bootServer, seedTests } from "./helpers/boot.js";
-import { forEachSummarisedRow, listStatistics, SUMMARISED_ROWS_QUERY } from "../../server/controller/speedtests.js";
+import { api, bootServer, seedTests } from "./helpers/boot.js";
+import { forEachSummarisedRow, listStatistics, listStatisticsByTarget, SUMMARISED_ROWS_QUERY } from "../../server/controller/speedtests.js";
 import { buildStatistics } from "../../server/util/statistics.js";
+import { StatisticsCapacityError } from "../../server/util/statisticsBudget.js";
 
 /*
  * The summary is read a page at a time on a (created, id) keyset. Every row
@@ -100,5 +101,36 @@ describe("listStatistics over the paged read", () => {
         delete statistics.targetMet;
         delete expected.targetMet;
         assert.deepStrictEqual(statistics, expected);
+    });
+});
+
+describe("exact statistics admission", () => {
+    for (const [busy, status, code] of [[false, 422, "STATISTICS_RANGE_TOO_LARGE"], [true, 503, "STATISTICS_BUSY"]]) {
+        it(`returns ${code} instead of partial figures`, async (t) => {
+            t.mock.method(server.tests, "count", async () => { throw new StatisticsCapacityError(busy); });
+            const reply = await api(server.baseUrl, "/speedtests/statistics?range=all");
+            assert.equal(reply.status, status);
+            assert.equal(reply.body.code, code);
+            assert.match(reply.body.message, busy ? /try again/i : /shorter period/i);
+            assert.equal(reply.headers.get("retry-after"), busy ? "1" : null);
+        });
+    }
+    it("charges both target buckets and both comparison windows to the same admission", async () => {
+        let scopes = 0;
+        let claims = 0;
+        const withinBudget = work => { scopes++; return work(() => { claims++; }); };
+        const range = {from: new Date(BASE), to: new Date(BASE + ROWS * MS_PER_MINUTE)};
+        const got = await listStatisticsByTarget(range, [1, 2], {compare: true, now: NOW}, withinBudget);
+        assert.deepEqual(Object.keys(got), ["1", "2"]);
+        assert.equal(scopes, 1);
+        assert.ok(claims >= 4, "both target columns in both windows are accounted for");
+    });
+
+    it("refuses an over-budget all-time request before returning any incomplete statistics", async () => {
+        let claims = 0;
+        const refusal = new Error("reject this fixture allocation");
+        const withinBudget = (work) => work(() => { claims++; throw refusal; });
+        await assert.rejects(listStatistics(null, {}, withinBudget), refusal);
+        assert.equal(claims, 1);
     });
 });

@@ -2,6 +2,7 @@ import { describe, it, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import setupEmail, { SUBJECT_LIMIT } from "../../server/integrations/email.js";
 import { OUTBOUND_TIMEOUT } from "../../server/util/integrationActivity.js";
+import { createSmtpDeliveryQueue } from "../../server/util/smtpDeliveryQueue.js";
 import net from "node:net";
 
 const LOOPBACK = "127.0.0.1";
@@ -476,5 +477,203 @@ describe("the declared fields", () => {
 
         for (const bad of ["smtp://example.com", "smtp.example.com/path", "smtp example.com", ""])
             assert.ok(!regex.test(bad), `${JSON.stringify(bad)} was accepted as a relay`);
+    });
+});
+
+describe("SMTP admission", () => {
+    it("delivers a normal six-relay fanout through four active slots in arrival order", async (t) => {
+        const accepted = [];
+        const factory = ({host}) => ({
+            sendMail: () => {
+                const delivery = Promise.withResolvers();
+                accepted.push({host, ...delivery});
+                return delivery.promise;
+            }
+        });
+        const eventsOf = () => {
+            const events = {};
+            setupEmail((name, callback) => { events[name] = callback; }, factory);
+            return events;
+        };
+        const handlers = [eventsOf(), eventsOf()];
+        const hosts = Array.from({length: 6}, (_, index) => `relay-${index}.example.invalid`);
+        const config = {...CONFIG, finished_subject: "done", finished_message: "done",
+            error_subject: "failed", error_message: "failed"};
+        const pending = hosts.map((host, index) => fire(handlers[index % 2],
+            index % 2 === 0 ? "testFinished" : "testFailed", {...config, host},
+            index % 2 === 0 ? RESULT : FAILURE));
+
+        t.mock.method(console, "error", () => {});
+        try {
+            assert.deepEqual(accepted.map(({host}) => host), hosts.slice(0, 4));
+            assert.deepEqual(notes, [], "ordinary fanout must wait, not report unsent mail");
+            accepted[1].reject(new Error("fixture delivery failed"));
+            await pending[1];
+            assert.deepEqual(accepted.map(({host}) => host), hosts.slice(0, 5));
+            accepted[0].resolve();
+            await pending[0];
+            assert.deepEqual(accepted.map(({host}) => host), hosts);
+        } finally {
+            for (let index = 0; index < pending.length; index++) {
+                accepted[index]?.resolve();
+                await pending[index];
+            }
+        }
+        assert.deepEqual(notes, [true, false, false, false, false, false]);
+    });
+    it("reports excess arrivals without growing the queue or discarding already queued mail", async (t) => {
+        const attempted = [];
+        const active = Promise.withResolvers();
+        const errors = t.mock.method(console, "error", () => {});
+        const schedule = createSmtpDeliveryQueue({maxActive: 1, maxWaiting: 1});
+        const events = {};
+        setupEmail((name, callback) => { events[name] = callback; }, ({host}) => ({
+            sendMail: () => { attempted.push(host); return attempted.length === 1 ? active.promise : undefined; }
+        }), schedule);
+        const notify = (name) => fire(events, "testFinished", {...CONFIG, host: `${name}.example.invalid`}, RESULT);
+        const started = notify("active");
+        const queued = notify("queued");
+        try {
+            await notify("refused");
+            await notify("also-refused");
+            assert.deepEqual(attempted, ["active.example.invalid"]);
+            assert.deepEqual(notes, [true, true]);
+            assert.equal(errors.mock.callCount(), 1);
+            assert.match(errors.mock.calls[0].arguments[0], /pending queue is full/i);
+        } finally {
+            active.resolve();
+            await Promise.all([started, queued]);
+        }
+        await notify("fresh");
+        assert.deepEqual(attempted, ["active.example.invalid", "queued.example.invalid", "fresh.example.invalid"]);
+        assert.deepEqual(notes, [true, true, false, false, false]);
+    });
+
+    it("expires queued mail without dialing and makes the freed place available to the next arrival", async (t) => {
+        const queueWaitMs = 10;
+        t.mock.timers.enable({apis: ["setTimeout", "Date"], now: 0});
+        const active = Promise.withResolvers();
+        const errors = t.mock.method(console, "error", () => {});
+        const attempted = [];
+        const schedule = createSmtpDeliveryQueue({maxActive: 1, maxWaiting: 1, queueWaitMs, now: Date.now});
+        const events = {};
+        setupEmail((name, callback) => { events[name] = callback; }, ({host}) => ({
+            sendMail: () => { attempted.push(host); return attempted.length === 1 ? active.promise : undefined; }
+        }), schedule);
+        const notify = name => fire(events, "testFinished", {...CONFIG, host: `${name}.example.invalid`}, RESULT);
+        const started = notify("active");
+        const expired = notify("expired");
+        try {
+            t.mock.timers.tick(queueWaitMs);
+            await expired;
+            assert.deepEqual(attempted, ["active.example.invalid"]);
+            assert.deepEqual(notes, [true]);
+            assert.match(errors.mock.calls[0].arguments[0], /expired while waiting/i);
+            const fresh = notify("fresh");
+            active.resolve();
+            await fresh;
+        } finally {
+            active.resolve();
+            await Promise.all([started, expired]);
+        }
+        assert.deepEqual(attempted, ["active.example.invalid", "fresh.example.invalid"]);
+        assert.deepEqual(notes, [true, false, false]);
+    });
+
+    it("does not start an expired entry if a slot frees before its expiry timer runs", async (t) => {
+        const queueWaitMs = 10;
+        t.mock.timers.enable({apis: ["setTimeout"]});
+        let now = 0;
+        const schedule = createSmtpDeliveryQueue({maxActive: 1, maxWaiting: 1, queueWaitMs, now: () => now});
+        const active = Promise.withResolvers();
+        const running = schedule(() => active.promise);
+        const waiting = schedule(() => assert.fail("stale mail must not start"));
+        try {
+            const outcome = assert.rejects(waiting, /expired while waiting/i);
+            now = queueWaitMs;
+            active.resolve();
+            await outcome;
+            await schedule(() => "a fresh delivery");
+        } finally {
+            active.resolve();
+            await running;
+        }
+        t.mock.timers.runAll();
+    });
+
+    it("starts the next queued delivery only after cancellation settles the active transport", async (t) => {
+        const deliveryDeadlineMs = 60_000;
+        t.mock.timers.enable({apis: ["setTimeout", "Date"], now: 0});
+        t.mock.method(console, "error", () => {});
+        const schedule = createSmtpDeliveryQueue({maxActive: 1, maxWaiting: 1, now: Date.now});
+        const started = [];
+        const cancelled = Promise.withResolvers();
+        const events = {};
+        setupEmail((name, callback) => { events[name] = callback; }, () => ({
+            sendMail: ({signal}) => {
+                started.push(signal);
+                return started.length === 1 ? cancelled.promise : undefined;
+            }
+        }), schedule);
+        const first = fire(events, "testFinished", CONFIG, RESULT);
+        t.mock.timers.tick(1);
+        const second = fire(events, "testFinished", CONFIG, RESULT);
+        try {
+            t.mock.timers.tick(deliveryDeadlineMs - 1);
+            assert.equal(started.length, 1, "queued mail has not opened a transport");
+            assert.equal(started[0].aborted, true);
+            cancelled.reject(started[0].reason);
+            await Promise.all([first, second]);
+            assert.equal(started.length, 2);
+            assert.equal(started[1].aborted, false);
+            assert.deepEqual(notes, [true, false]);
+        } finally {
+            cancelled.resolve();
+            await Promise.all([first, second]);
+        }
+    });
+
+});
+
+describe("SMTP delivery deadline", () => {
+    it("cancels the real work via the message signal, closes the guarded dial path, and records failure", async (t) => {
+        t.mock.timers.enable({apis: ["setTimeout"]});
+        t.mock.method(console, "error", () => {});
+        const complete = Promise.withResolvers();
+        let signal;
+        let options;
+        const events = {};
+        setupEmail((name, callback) => { events[name] = callback; }, (opts) => {
+            options = opts;
+            return {sendMail: (message) => {
+                signal = message.signal;
+                signal?.addEventListener("abort", () => complete.reject(signal.reason), {once: true});
+                return complete.promise;
+            }};
+        });
+        const pending = fire(events, "testFinished", CONFIG, RESULT);
+        try {
+            assert.ok(signal instanceof AbortSignal, "transport receives its cancellation signal");
+            t.mock.timers.runAll();
+            assert.equal(signal.aborted, true);
+            assert.match(signal.reason.message, /deadline/i);
+            // No network activity: a signal already aborted must fail the guarded
+            // socket hook synchronously without starting DNS or dialing a socket.
+            let dialError;
+            options.getSocket({...options, host: ""}, (error) => { dialError = error; });
+            assert.match(dialError?.message ?? "", /cancel/i);
+            await pending;
+            assert.deepEqual(notes, [true]);
+        } finally {
+            complete.resolve();
+            await pending;
+        }
+    });
+    it("clears the deadline after a successful send", async (t) => {
+        t.mock.timers.enable({apis: ["setTimeout"]});
+        const delivered = await finish();
+        assert.ok(delivered.signal instanceof AbortSignal);
+        t.mock.timers.runAll();
+        assert.equal(delivered.signal.aborted, false);
     });
 });

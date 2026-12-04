@@ -4,6 +4,7 @@ import historyImports from '../models/HistoryImport.js';
 import { Op, UniqueConstraintError, ValidationError } from 'sequelize';
 import { columnsOf, STATISTICS_COLUMNS, StatisticsColumns, statisticsOver } from '../util/statistics.js';
 import { resolveLimits } from '../util/targetLimits.js';
+import { withStatisticsBudget } from '../util/statisticsBudget.js';
 import { previousRange, shiftedRange, truncateToElapsed } from '../util/dateRange.js';
 import { FAILED_TEST_FILTER, SUCCESSFUL_TEST_FILTER, impossibleMeasurement, REQUIRED_MEASUREMENTS } from '../util/testOutcome.js';
 import { BASELINE_METRICS } from '../util/baselineAlert.js';
@@ -890,8 +891,8 @@ export const forEachSummarisedRow = async (where, visit, pageRows = STATISTICS_P
 };
 
 /** The rows matching `where`, taken into one StatisticsColumns. */
-const readColumns = async (where) => {
-    const columns = new StatisticsColumns(await tests.count({where}));
+const readColumns = async (where, reserve) => {
+    const columns = new StatisticsColumns(await tests.count({where}), reserve);
     await forEachSummarisedRow(where, (row) => columns.append(row));
     return columns;
 };
@@ -983,7 +984,7 @@ const comparisonSummary = (entries, window, options) => {
  * stays scalar, and the definition of "the previous period" lives here next to
  * the range arithmetic instead of in a component.
  */
-const previousSummary = async (range, options) => {
+const previousSummary = async (range, options, reserve) => {
     const window = comparisonWindow(range, options);
     if (window === null) return null;
 
@@ -991,7 +992,7 @@ const previousSummary = async (range, options) => {
     // window compared against everyone's previous window would report a delta
     // between two different questions.
     return comparisonSummary(
-        await readColumns(rangeWhere(window, options.target)), window, options);
+        await readColumns(rangeWhere(window, options.target), reserve), window, options);
 };
 
 /**
@@ -1139,21 +1140,21 @@ const limitsResolver = async () => {
     return (targetId) => byId.get(targetId) ?? fallback;
 };
 
-export const listStatistics = async (range, options = {}) => {
+export const listStatistics = (range, options = {}, admit = withStatisticsBudget) => admit(async (reserve) => {
     // One reading of the clock for the whole answer, carried in the options the
     // comparison and the summary are both built from: the previous window's cut
     // and the elapsed-day figure must not disagree about when now was. The
     // limits ride along the same way, so the previous window's target-met count
     // is judged by the same optima as this one's.
     const shared = {...options, now: options.now ?? new Date(), limitsFor: await limitsResolver()};
-    const entries = await readColumns(range ? rangeWhere(range, options.target) : targetFilter(options.target));
+    const entries = await readColumns(range ? rangeWhere(range, options.target) : targetFilter(options.target), reserve);
 
     // Undefined rather than null when nothing asked for a comparison, which is
     // what leaves the key off the payload altogether - see summarise.
-    const previous = range && options.compare ? await previousSummary(range, shared) : undefined;
+    const previous = range && options.compare ? await previousSummary(range, shared, reserve) : undefined;
 
     return summarise(entries, range, shared, previous);
-};
+});
 
 /**
  * The rows of one read, split into the target each of them measured.
@@ -1177,8 +1178,8 @@ export const listStatistics = async (range, options = {}) => {
  * Each row is taken straight into its target's StatisticsColumns as its page
  * arrives, so no target's rows are ever held as objects.
  */
-const readByTarget = async (where, ids) => {
-    const grouped = new Map(ids.map((id) => [String(id), new StatisticsColumns()]));
+const readByTarget = async (where, ids, reserve) => {
+    const grouped = new Map(ids.map((id) => [String(id), new StatisticsColumns(1, reserve)]));
 
     await forEachSummarisedRow(where, (row) => grouped.get(String(row.targetId))?.append(row));
 
@@ -1205,7 +1206,7 @@ const readByTarget = async (where, ids) => {
  * and is applied to each entry, so each target's `previous` is that target's
  * own previous window rather than the instance's.
  */
-export const listStatisticsByTarget = async (range, ids, options = {}) => {
+export const listStatisticsByTarget = (range, ids, options = {}, admit = withStatisticsBudget) => admit(async (reserve) => {
     // One reading of the clock for every entry, for the reason listStatistics
     // takes one for its single answer - and here it also keeps the entries
     // agreeing with each other rather than only with themselves. The limits
@@ -1227,7 +1228,7 @@ export const listStatisticsByTarget = async (range, ids, options = {}) => {
     // latestOfTargets keeps, for the same reason.
     if (wanted.length === 0) return {};
 
-    const rows = await readByTarget(range ? rangeWhere(range, wanted) : targetFilter(wanted), wanted);
+    const rows = await readByTarget(range ? rangeWhere(range, wanted) : targetFilter(wanted), wanted, reserve);
 
     /*
      * The comparison window is a property of the range, so every target is
@@ -1239,7 +1240,7 @@ export const listStatisticsByTarget = async (range, ids, options = {}) => {
      */
     const comparison = range && options.compare ? comparisonWindow(range, shared) : undefined;
     const comparisonRows = comparison
-        ? await readByTarget(rangeWhere(comparison, wanted), wanted)
+        ? await readByTarget(rangeWhere(comparison, wanted), wanted, reserve)
         : null;
 
     const previousFor = (key) => {
@@ -1254,7 +1255,7 @@ export const listStatisticsByTarget = async (range, ids, options = {}) => {
 
         return [key, summarise(rows.get(key), range, shared, previousFor(key))];
     }));
-};
+});
 
 export const deleteOne = async (id) => {
     if (id == null) return false;

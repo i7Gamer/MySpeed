@@ -4,6 +4,7 @@ import { replaceVariables, truncate } from "../util/helpers.js";
 import { checkOutboundHost } from "../util/safeUrl.js";
 import { noteActivity } from "../util/integrationActivity.js";
 import { transportOptions } from "../util/smtpOptions.js";
+import { queueSmtpDelivery, SmtpQueueFullError } from "../util/smtpDeliveryQueue.js";
 import { wantsDigest } from "../util/digestOptIn.js";
 import { IP_CHANGED_EVENT } from "../util/connectionChange.js";
 import { OUTAGE_EVENT, OUTAGE_SUMMARY, RECOVERED_EVENT } from "../util/outage.js";
@@ -173,9 +174,9 @@ const refuseBlocked = (host, activity) => {
  * adapters eligible for DNS resolution. Local relays remain supported; the
  * literal guard and guarded socket resolver enforce the destination policy.
  *
- * These are connection, greeting and socket-inactivity limits, not a total-send
- * deadline. DNS retains the mailer's per-query limits, its one deadline over
- * the whole lookup and its cache behavior.
+ * Connection, greeting and socket-inactivity limits remain shorter than the
+ * whole-delivery deadline in send(). DNS keeps its existing query limits and
+ * shared resolver cache.
  */
 export {transportOptions};
 
@@ -186,36 +187,52 @@ export {transportOptions};
  */
 const loadNodemailer = lazyImport(() => import("nodemailer"));
 
-/**
- * @param createTransport  passed only by the tests, which hand in a recorder.
- * The registry calls `setup(registerEvent(name))` with one argument, so in
- * production it is undefined and nodemailer's own is loaded at the first send.
- * The alternative is a test that opens a real socket to a real relay, which is
- * the one thing tests/server must never do.
- */
-export default (registerEvent, createTransport) => {
-    const send = async (c, subject, text, activity) => {
-        if (refuseBlocked(c.host, activity)) return;
+// Progress can reset a socket inactivity timer. Once dequeued, a send has one
+// minute across resolution, connection, greeting and delivery.
+const SMTP_DELIVERY_DEADLINE_MS = 60_000;
 
+/**
+ * @param createTransport passed only by tests; production lazily loads nodemailer.
+ * @param scheduleDelivery tests can exercise a small disposable queue here.
+ */
+export default (registerEvent, createTransport, scheduleDelivery = queueSmtpDelivery) => {
+    const deliver = async (c, subject, text) => {
+        const controller = new AbortController();
+        const deadline = setTimeout(() => controller.abort(new Error("SMTP delivery deadline exceeded")),
+            SMTP_DELIVERY_DEADLINE_MS);
         try {
-            // Inside the try: a failed load is a failed send, reported like one.
             const create = createTransport ?? (await loadNodemailer()).default.createTransport;
-            const transport = create(transportOptions(c));
+            controller.signal.throwIfAborted();
+            const transport = create(transportOptions(c, controller.signal));
 
             await transport.sendMail({
+                signal: controller.signal,
                 from: `${SENDER_NAME} <${c.from}>`,
                 to: recipientList(c.to),
                 subject: headerSafe(subject),
                 text
             });
+        } finally {
+            clearTimeout(deadline);
+        }
+    };
 
+    const send = async (c, subject, text, activity) => {
+        if (refuseBlocked(c.host, activity)) return;
+
+        try {
+            await scheduleDelivery(() => deliver(c, subject, text));
             noteActivity(activity, false);
         } catch (error) {
-            // Reported rather than thrown, like every other module's send.
-            // triggerEvent works through the integrations one at a time, so a
-            // throw escaping here takes the ones after it down with this one.
+            // Report refusals, queue expiry, and send failures the same way the
+            // integration card reports other delivery failures. Only the first
+            // refusal per full-queue period needs to write a log line.
             noteActivity(activity, true);
-            console.error(`Integration request to ${c.host} failed: ${error?.message ?? error}`);
+            if (error instanceof SmtpQueueFullError) {
+                if (error.report) console.error(error.message);
+            } else {
+                console.error(`Integration request to ${c.host} failed: ${error?.message ?? error}`);
+            }
         }
     };
 
