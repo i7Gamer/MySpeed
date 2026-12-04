@@ -134,6 +134,7 @@
     "long_desc": "12 Stunden pausieren",
     "custom": "Eigene Dauer",
     "quiet_hours": "Ruhezeiten",
+    "quiet_hours_unavailable": "Die Ruhezeiten dieses Knotens lassen sich hier nicht ändern. Öffne das Dashboard des Knotens oder aktualisiere MySpeed auf diesem Knoten.",
     "quiet_hours_desc": "Geplante Tests werden täglich zwischen diesen Uhrzeiten übersprungen. Selbst gestartete Tests laufen immer.",
     "timezone": "Zeitzone",
     "timezone_server": "Serveruhr",
@@ -169,7 +170,9 @@
     "hours": "Stunden",
     "pause": "Pausieren",
     "language": "Sprache ändern",
-    "quiet_hours_saved": "Ruhezeiten gespeichert"
+    "quiet_hours_saved": "Ruhezeiten gespeichert",
+    "frequency_schedule_pending": "Die Testhäufigkeit wurde gespeichert, aber der Zeitplan konnte nicht aktualisiert werden.",
+    "quiet_hours_schedule_pending": "Die Ruhezeiten wurden gespeichert, aber der Zeitplan konnte nicht aktualisiert werden."
   },
   "header": {
     "new_update": "Update verfügbar",

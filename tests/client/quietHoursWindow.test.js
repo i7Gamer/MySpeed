@@ -2,8 +2,8 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { CronExpressionParser } from "cron-parser";
 import {
-    carriesWindow, firstRunOutsideWindow, isQuietHour, QUIET_HOURS_OFF, quietHoursUpdates,
-    storedTimeToInput, windowProblem, writeQuietHours
+    carriesWindow, firstRunOutsideWindow, isQuietHour, QUIET_HOURS_OFF, quietHoursValues,
+    storedTimeToInput, windowProblem
 } from "@/common/components/PauseDialog/quietHoursWindow.js";
 
 /**
@@ -41,21 +41,19 @@ describe("windowProblem", () => {
     });
 });
 
-describe("quietHoursUpdates", () => {
+describe("quietHoursValues", () => {
     it("sends both ends of a window", () => {
-        assert.deepEqual(quietHoursUpdates("23:00", "08:00"), [
-            {key: "quietHoursStart", value: "23:00"},
-            {key: "quietHoursEnd", value: "08:00"}
-        ]);
+        assert.deepEqual(quietHoursValues("23:00", "08:00"), {
+            quietHoursStart: "23:00", quietHoursEnd: "08:00"
+        });
     });
 
     // Clearing has to clear both, or the leftover end stays in the
     // configuration looking like part of a setting that is no longer there.
     it("switches both ends off when the window is cleared", () => {
-        assert.deepEqual(quietHoursUpdates("", ""), [
-            {key: "quietHoursStart", value: QUIET_HOURS_OFF},
-            {key: "quietHoursEnd", value: QUIET_HOURS_OFF}
-        ]);
+        assert.deepEqual(quietHoursValues("", ""), {
+            quietHoursStart: QUIET_HOURS_OFF, quietHoursEnd: QUIET_HOURS_OFF
+        });
     });
 });
 
@@ -177,98 +175,5 @@ describe("carriesWindow", () => {
     it("refuses a payload the window was withheld from", () => {
         assert.equal(carriesWindow({viewMode: true, provider: "ookla"}), false);
         assert.equal(carriesWindow({quietHoursStart: "23:00"}), false);
-    });
-});
-
-/**
- * The window is two configuration keys and there is no endpoint that takes both,
- * so it is written one key at a time. A refusal on the second - a session that
- * expired between the two - used to leave the server holding a new start against
- * the old end, e.g. 22:00-08:00 after editing 23:00-08:00 to 22:00-07:00. The
- * scheduler honours any unequal pair, so it then silenced a band nobody set.
- */
-describe("writeQuietHours", () => {
-    const STORED = {quietHoursStart: "23:00", quietHoursEnd: "08:00"};
-
-    const recorder = (refuse = () => false) => {
-        const writes = [];
-
-        return {
-            writes,
-            write: async (key, value) => {
-                writes.push({key, value});
-                if (refuse(key, writes.length)) throw new Error(`${key} refused`);
-            }
-        };
-    };
-
-    it("writes both ends, start first", async () => {
-        const {writes, write} = recorder();
-
-        await writeQuietHours(write, "22:00", "07:00", STORED);
-
-        assert.deepEqual(writes, [
-            {key: "quietHoursStart", value: "22:00"},
-            {key: "quietHoursEnd", value: "07:00"}
-        ]);
-    });
-
-    it("puts the first end back when the second is refused", async () => {
-        const {writes, write} = recorder((key) => key === "quietHoursEnd");
-
-        await assert.rejects(() => writeQuietHours(write, "22:00", "07:00", STORED),
-            /quietHoursEnd refused/);
-
-        assert.deepEqual(writes, [
-            {key: "quietHoursStart", value: "22:00"},
-            {key: "quietHoursEnd", value: "07:00"},
-            {key: "quietHoursStart", value: "23:00"}
-        ]);
-    });
-
-    // Whatever refused the write will very likely refuse the undo as well, and
-    // the operator needs to hear about the refusal they caused rather than about
-    // this module's attempt to clean up after it.
-    it("still reports the write that failed when the undo fails too", async () => {
-        const {write} = recorder((key, count) => key === "quietHoursEnd" || count === 3);
-
-        await assert.rejects(() => writeQuietHours(write, "22:00", "07:00", STORED),
-            /quietHoursEnd refused/);
-    });
-
-    it("has nothing to put back when the first write is refused", async () => {
-        const {writes, write} = recorder((key) => key === "quietHoursStart");
-
-        await assert.rejects(() => writeQuietHours(write, "22:00", "07:00", STORED),
-            /quietHoursStart refused/);
-
-        assert.deepEqual(writes, [{key: "quietHoursStart", value: "22:00"}]);
-    });
-
-    // A redundant write is not free: the server announces every config change to
-    // the integrations, so putting back a value that never moved would report a
-    // change that never happened.
-    it("does not put back an end it never changed", async () => {
-        const {writes, write} = recorder((key) => key === "quietHoursEnd");
-
-        await assert.rejects(() => writeQuietHours(write, "23:00", "07:00", STORED),
-            /quietHoursEnd refused/);
-
-        assert.deepEqual(writes, [
-            {key: "quietHoursStart", value: "23:00"},
-            {key: "quietHoursEnd", value: "07:00"}
-        ]);
-    });
-
-    // The dialog can be looking at a configuration that never carried these keys.
-    // Restoring from it would write a guess, which is worse than leaving the
-    // mixed pair for the re-read to reveal.
-    it("does not guess at a value it was never told", async () => {
-        const {writes, write} = recorder((key) => key === "quietHoursEnd");
-
-        await assert.rejects(() => writeQuietHours(write, "22:00", "07:00", {}),
-            /quietHoursEnd refused/);
-
-        assert.equal(writes.length, 2);
     });
 });

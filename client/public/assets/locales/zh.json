@@ -134,6 +134,7 @@
     "long_desc": "暂停 12 小时",
     "custom": "自定义时长",
     "quiet_hours": "静默时段",
+    "quiet_hours_unavailable": "无法在这里编辑此节点的静默时段。请打开该节点自己的仪表板，或更新该节点。",
     "quiet_hours_desc": "每天在这两个时间之间会跳过计划测速。你自己启动的测速始终会执行。",
     "timezone": "时区",
     "timezone_server": "服务器时钟",
@@ -169,7 +170,9 @@
     "hours": "小时",
     "pause": "暂停",
     "language": "改变语言",
-    "quiet_hours_saved": "静默时段已保存"
+    "quiet_hours_saved": "静默时段已保存",
+    "frequency_schedule_pending": "测试频率已保存，但无法更新计划。",
+    "quiet_hours_schedule_pending": "静默时段已保存，但无法刷新计划。"
   },
   "header": {
     "new_update": "有可用更新",

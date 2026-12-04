@@ -124,26 +124,22 @@ export const windowProblem = (start, end) => {
  * configuration, which reads as half a setting to anyone who looks at it later
  * and does nothing at all to the schedule.
  */
-export const quietHoursUpdates = (start, end) => {
+export const quietHoursValues = (start, end) => {
     const from = storedTimeToInput(start);
     const until = storedTimeToInput(end);
     const complete = from !== "" && until !== "" && from !== until;
 
-    return [
-        {key: CONFIG_KEYS.start, value: complete ? from : QUIET_HOURS_OFF},
-        {key: CONFIG_KEYS.end, value: complete ? until : QUIET_HOURS_OFF}
-    ];
+    return {
+        [CONFIG_KEYS.start]: complete ? from : QUIET_HOURS_OFF,
+        [CONFIG_KEYS.end]: complete ? until : QUIET_HOURS_OFF
+    };
 };
 
 /**
  * Whether a configuration payload actually carries the window.
  *
- * The dialog re-reads the configuration after a refused save, through a helper
- * that hands back the parsed body without looking at the status. A refusal
- * therefore arrives looking like a config with no keys in it, and reading a
- * window out of that would show both ends empty - saying the window is off at
- * the very moment the server may be holding a pair nobody set. A payload the
- * window was withheld from is refused for the same reason.
+ * A refusal or a payload from which the window was withheld must not render
+ * as two empty fields, which would say the window is off.
  */
 export const carriesWindow = (config) =>
     typeof config?.[CONFIG_KEYS.start] === "string" && typeof config?.[CONFIG_KEYS.end] === "string";
@@ -202,46 +198,4 @@ export const firstRunOutsideWindow = (nextOccurrence, start, end, timezone) => {
     }
 
     return null;
-};
-
-/**
- * Applies a window key by key, putting back whatever it managed to write if a
- * later key is refused.
- *
- * There is no endpoint that takes both keys at once, so the pair is briefly
- * half-written on every save. A refusal on the second write - a session that
- * expired between the two - used to make that state permanent: a new start
- * against the old end, e.g. 22:00-08:00 after editing 23:00-08:00 to 22:00-07:00.
- * The scheduler honours any unequal pair, so it then silenced a band nobody
- * configured.
- *
- * `stored` is the configuration as it was before the edit. A key it does not
- * carry is left alone rather than guessed at, and the undo's own failure is
- * swallowed: whatever refused the write will very likely refuse the undo too,
- * and the caller re-reads the configuration either way - so what ends up on
- * screen is what the server holds rather than what this hoped for.
- */
-export const writeQuietHours = async (write, start, end, stored) => {
-    const written = [];
-
-    try {
-        for (const {key, value} of quietHoursUpdates(start, end)) {
-            await write(key, value);
-            written.push({key, value});
-        }
-    } catch (e) {
-        for (const {key, value} of written) {
-            const previous = stored?.[key];
-            if (typeof previous !== "string" || previous === value) continue;
-
-            try {
-                await write(key, previous);
-            } catch {
-                // Reported through the original failure below, which is the one
-                // the operator can do something about.
-            }
-        }
-
-        throw e;
-    }
 };

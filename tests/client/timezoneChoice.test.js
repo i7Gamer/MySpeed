@@ -110,18 +110,6 @@ describe("the pause dialog", () => {
             "the picker shows whatever it was left at rather than what is stored");
     });
 
-    /**
-     * Writing the key restarts the schedule - node-schedule compiles the zone
-     * into the job - so saving a window without having touched the zone must not
-     * tear the timer down and build it again for nothing.
-     */
-    it("only writes the zone when it actually changed", () => {
-        const save = source.slice(source.indexOf("const saveQuietHours"));
-
-        assert.match(save.slice(0, save.indexOf("};")), /!==\s*storedTimezoneToInput\(config\.timezone\)/,
-            "every save of the quiet hours rebuilds the schedule as well");
-    });
-
     it("labels the sentinel rather than showing it raw", () => {
         assert.match(source, /pause\.timezone_server/,
             '"none" is rendered as itself, which names nothing to a reader');

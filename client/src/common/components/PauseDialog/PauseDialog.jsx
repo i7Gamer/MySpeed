@@ -1,22 +1,46 @@
-import React, {useContext, useState} from "react";
+import React, {useCallback, useContext, useEffect, useRef, useState} from "react";
 import {Dialog, DialogHeader, DialogBody, DialogFooter} from "@/common/contexts/Dialog";
 import {FontAwesomeIcon} from "@fortawesome/react-fontawesome";
 import {faExclamationTriangle, faInfinity, faClock, faMugHot, faMoon, faChevronDown} from "@fortawesome/free-solid-svg-icons";
 import {t} from "i18next";
-import {assertOk, patchRequest, postRequest, RequestError} from "@/common/utils/RequestUtil";
+import {assertOk, postRequest, request, RequestError} from "@/common/utils/RequestUtil";
+import {readStored} from "@/common/utils/Storage";
 import {ToastNotificationContext} from "@/common/contexts/ToastNotification";
 import {ConfigContext} from "@/common/contexts/Config";
+import {NodeContext} from "@/common/contexts/Node";
+import {isLocalNode, LOCAL_NODE} from "@/common/contexts/Node/nodeSelection";
 import SelectableOption, {SelectableList} from "@/common/components/SelectableOption";
 import NumberField from "@/common/components/NumberField";
 import TimeField from "@/common/components/TimeField";
-import {useSyncOnOpen} from "@/common/hooks/useSyncOnOpen";
+import {useDialogSession} from "@/common/hooks/useDialogSession";
 import {
-    carriesWindow, storedTimeToInput, windowProblem, writeQuietHours
+    carriesWindow, quietHoursValues, storedTimeToInput, windowProblem
 } from "@/common/components/PauseDialog/quietHoursWindow";
 import {
     TIMEZONE_OFF, storedTimezoneToInput, timezoneOptions
 } from "@/common/components/PauseDialog/timezoneChoice";
 import "./styles.sass";
+
+const QUIET_HOURS_PATH = "/config/quietHours";
+const MISSING_QUIET_HOURS_ROUTE = Symbol("missing quiet-hours route");
+
+const readQuietHours = async (node) => {
+    try {
+        const response = await request(QUIET_HOURS_PATH, "GET", {}, {}, {node, cache: "no-store"});
+        // An older MySpeed answers with its API's missing-route JSON. A
+        // gateway's error page or a failed request cannot revoke a prior probe.
+        if (response.status === 404 && (await response.json())?.message === "Route not found")
+            return MISSING_QUIET_HOURS_ROUTE;
+        if (!response.ok) return null;
+
+        const stored = await response.json();
+        return stored?.atomicQuietHours === true && carriesWindow(stored) && typeof stored.timezone === "string"
+            ? stored : null;
+    } catch {
+        // An older node, a proxy, or a failed probe cannot vouch for a save.
+        return null;
+    }
+};
 
 const PRESETS = [
     {id: "manual", hours: null, icon: faInfinity},
@@ -27,7 +51,8 @@ const PRESETS = [
 
 export const PauseDialog = ({open, onClose, onPause}) => {
     const updateToast = useContext(ToastNotificationContext);
-    const [config, reloadConfig, checkConfig] = useContext(ConfigContext);
+    const [, reloadConfig] = useContext(ConfigContext);
+    const currentNode = useContext(NodeContext)?.[2] ?? LOCAL_NODE;
     const [selected, setSelected] = useState("manual");
     const [customHours, setCustomHours] = useState("");
     const [showCustom, setShowCustom] = useState(false);
@@ -39,6 +64,10 @@ export const PauseDialog = ({open, onClose, onPause}) => {
     const [quietStart, setQuietStart] = useState("");
     const [quietEnd, setQuietEnd] = useState("");
     const [savingQuiet, setSavingQuiet] = useState(false);
+    const quietWritePending = useRef(false);
+    const quietSession = useDialogSession(open && showQuiet, currentNode);
+    const [probeResult, setProbeResult] = useState(null);
+    const [probeAttempt, setProbeAttempt] = useState(0);
     // The same lock the quiet-hours button above carries: a double-click sent
     // two POST /speedtests/pause, and the second could trip the route's rate
     // limit into a red toast for an action that succeeded.
@@ -50,67 +79,69 @@ export const PauseDialog = ({open, onClose, onPause}) => {
     // until something says whose 23:00.
     const [timezone, setTimezone] = useState(TIMEZONE_OFF);
 
-    // Built once per render of an open dialog rather than per keystroke: it is
-    // some 400 entries, and the stored value is the only input that moves it.
-    const zones = timezoneOptions(config.timezone);
-
-    const showStoredWindow = (stored) => {
+    const showStoredWindow = useCallback((stored) => {
         setQuietStart(storedTimeToInput(stored.quietHoursStart));
         setQuietEnd(storedTimeToInput(stored.quietHoursEnd));
         setTimezone(storedTimezoneToInput(stored.timezone));
-    };
+    }, []);
 
-    // Read when the dialog opens rather than at mount: the config arrives
-    // asynchronously, and a value read once at mount is whatever was there
-    // before it did.
-    useSyncOnOpen(open, () => showStoredWindow(config));
+    useEffect(() => {
+        if (!quietSession.active) return;
+        let current = true;
+        readQuietHours(quietSession.scope).then(result => {
+            if (!current || !quietSession.active) return;
+            const stored = result === MISSING_QUIET_HOURS_ROUTE ? null : result;
+            if (stored) showStoredWindow(stored);
+            setProbeResult({session: quietSession, attempt: probeAttempt, stored});
+        });
+        return () => { current = false; };
+    }, [quietSession, probeAttempt, showStoredWindow]);
 
+    // Do not inherit another node's capabilities or draft while its answer
+    // is loading, even when the user switches back to an earlier selection.
+    const probe = probeResult?.session === quietSession && probeResult.attempt === probeAttempt
+        ? probeResult : null;
+    const zones = probe?.stored ? timezoneOptions(probe.stored.timezone) : [];
     const quietProblem = windowProblem(quietStart, quietEnd);
 
     const saveQuietHours = async () => {
-        if (quietProblem) return;
+        if (!quietSession.active || !probe?.stored || quietProblem || quietWritePending.current) return;
 
+        const node = quietSession.scope;
+        quietWritePending.current = true;
         setSavingQuiet(true);
         try {
-            /*
-             * Written first, and only when it moved.
-             *
-             * First, because the window is read *through* it: writing the pair
-             * against the old zone and then changing the zone would leave a
-             * moment - and, if the second write is refused, a lasting state -
-             * where the stored hours mean something nobody asked for.
-             *
-             * Only when it moved, because the server restarts the schedule on
-             * every write of this key: node-schedule compiles the zone into the
-             * job and cannot be told otherwise. Saving an unchanged zone would
-             * tear down a working timer and build an identical one, which for a
-             * schedule with the offset enabled also re-randomises the next run.
-             */
-            if (timezone !== storedTimezoneToInput(config.timezone))
-                await assertOk(await patchRequest("/config/timezone", {value: timezone}), "update timezone");
-
-            await writeQuietHours(
-                async (key, value) => assertOk(await patchRequest(`/config/${key}`, {value}), "update quiet hours"),
-                quietStart, quietEnd, config);
-
-            updateToast(t("update.quiet_hours_saved"), "green", faMoon);
+            const response = await assertOk(await request(QUIET_HOURS_PATH, "PATCH", {
+                ...quietHoursValues(quietStart, quietEnd), timezone
+            }, {}, {node}), "update quiet hours");
+            const {scheduleApplied} = await response.json();
+            if (!quietSession.active) return;
+            if (typeof scheduleApplied !== "boolean") throw new Error("Missing schedule result");
+            if (!scheduleApplied)
+                updateToast(t("update.quiet_hours_schedule_pending"), "orange", faExclamationTriangle);
+            else
+                updateToast(t("update.quiet_hours_saved"), "green", faMoon);
         } catch (e) {
+            if (!quietSession.active) return;
             updateToast(e instanceof RequestError ? e.message : t("dropdown.changes_unsaved"),
                 "red", faExclamationTriangle);
 
-            // A refused write can leave the server holding a pair this dialog
-            // never showed, and writeQuietHours only attempts to undo that - a
-            // session that expired refuses the undo as well. The fields would
-            // otherwise go on showing the window that was asked for, and
-            // reopening would re-seed them from a config just as stale, so
-            // nothing on screen would ever name the pair the scheduler obeys.
-            const stored = await checkConfig().catch(() => null);
-            if (carriesWindow(stored)) showStoredWindow(stored);
+            // A reply can be lost after commit. Verify against the same node;
+            // never fall back to sequential legacy writes after any error.
+            const stored = await readQuietHours(node);
+            if (!quietSession.active) return;
+            if (stored === MISSING_QUIET_HOURS_ROUTE)
+                setProbeResult({...probe, stored: null});
+            else if (stored)
+                showStoredWindow(stored);
         } finally {
+            quietWritePending.current = false;
             setSavingQuiet(false);
-            // Either way, and for everyone else reading these two keys: the
-            // frequency dialog's next-test preview is one of them.
-            reloadConfig();
+            // A config reload uses the live selection. Do not refresh a
+            // different node as a side effect of this one finishing.
+            const selectedNode = readStored("currentNode");
+            if (quietSession.active && String(isLocalNode(selectedNode) ? LOCAL_NODE : selectedNode) === String(node))
+                reloadConfig();
         }
     };
 
@@ -207,7 +238,21 @@ export const PauseDialog = ({open, onClose, onPause}) => {
                                 <FontAwesomeIcon icon={faChevronDown}/>
                             </button>
 
-                            {showQuiet && (
+                            {showQuiet && !probe && (
+                                <p className="pause-quiet-hint" role="status" aria-busy="true">
+                                    {t("pause.quiet_hours")}…
+                                </p>
+                            )}
+                            {showQuiet && probe && !probe.stored && (
+                                <div className="pause-custom">
+                                    <p className="pause-quiet-hint" role="status">{t("pause.quiet_hours_unavailable")}</p>
+                                    <button type="button" className="dialog-btn"
+                                            onClick={() => setProbeAttempt(attempt => attempt + 1)}>
+                                        {t("dialog.retry")}
+                                    </button>
+                                </div>
+                            )}
+                            {showQuiet && probe?.stored && (
                                 <div className="pause-custom">
                                     <p className="pause-quiet-hint">{t("pause.quiet_hours_desc")}</p>
                                     <div className="pause-quiet-range">

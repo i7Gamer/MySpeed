@@ -134,6 +134,7 @@
     "long_desc": "暫停 12 小時",
     "custom": "自訂持續時間",
     "quiet_hours": "勿擾時段",
+    "quiet_hours_unavailable": "無法在這裡編輯此節點的勿擾時段。請開啟該節點自己的儀表板，或更新該節點。",
     "quiet_hours_desc": "每天在這兩個時間之間，排程的測試會被略過。您自己啟動的測試一律會執行。",
     "timezone": "時區",
     "timezone_server": "伺服器時鐘",
@@ -169,7 +170,9 @@
     "hours": "小時",
     "pause": "暫停",
     "language": "變更語言",
-    "quiet_hours_saved": "勿擾時段已儲存"
+    "quiet_hours_saved": "勿擾時段已儲存",
+    "frequency_schedule_pending": "已儲存測試頻率，但無法更新排程。",
+    "quiet_hours_schedule_pending": "靜音時段已儲存，但無法重新整理排程。"
   },
   "header": {
     "new_update": "有可用的更新",

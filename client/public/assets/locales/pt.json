@@ -134,6 +134,7 @@
     "long_desc": "Pausar por 12 horas",
     "custom": "Duração personalizada",
     "quiet_hours": "Horário de silêncio",
+    "quiet_hours_unavailable": "Não é possível alterar o horário de silêncio deste nó aqui. Abra o painel do próprio nó ou atualize-o.",
     "quiet_hours_desc": "Os testes agendados são pulados todos os dias entre esses horários. Os testes que você mesmo inicia sempre são executados.",
     "timezone": "Fuso horário",
     "timezone_server": "Relógio do servidor",
@@ -169,7 +170,9 @@
     "hours": "Horas",
     "pause": "Pausar",
     "language": "Alterar idioma",
-    "quiet_hours_saved": "Horário de silêncio salvo"
+    "quiet_hours_saved": "Horário de silêncio salvo",
+    "frequency_schedule_pending": "A frequência dos testes foi guardada, mas não foi possível atualizar o agendamento.",
+    "quiet_hours_schedule_pending": "As horas de silêncio foram guardadas, mas não foi possível atualizar o agendamento."
   },
   "header": {
     "new_update": "Atualização disponível",

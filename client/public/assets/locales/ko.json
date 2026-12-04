@@ -134,6 +134,7 @@
     "long_desc": "12시간 동안 일시 중지",
     "custom": "사용자 지정 시간",
     "quiet_hours": "조용한 시간",
+    "quiet_hours_unavailable": "여기서는 이 노드의 조용한 시간을 변경할 수 없습니다. 해당 노드의 대시보드를 열거나 노드를 업데이트하세요.",
     "quiet_hours_desc": "예약된 테스트는 매일 이 시간대에는 건너뜁니다. 직접 시작한 테스트는 항상 실행됩니다.",
     "timezone": "시간대",
     "timezone_server": "서버 시계",
@@ -169,7 +170,9 @@
     "hours": "시간",
     "pause": "일시 중지",
     "language": "언어 변경",
-    "quiet_hours_saved": "조용한 시간이 저장되었습니다"
+    "quiet_hours_saved": "조용한 시간이 저장되었습니다",
+    "frequency_schedule_pending": "테스트 실행 빈도는 저장되었지만 일정을 업데이트할 수 없습니다.",
+    "quiet_hours_schedule_pending": "조용한 시간은 저장되었지만 일정을 새로 고칠 수 없습니다."
   },
   "header": {
     "new_update": "업데이트 사용 가능",

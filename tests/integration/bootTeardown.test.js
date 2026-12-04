@@ -66,8 +66,8 @@ it("stops owned jobs and offsets, draining current and retired callbacks through
             assert.equal(armedJobs().length, 3, "an identical restore arms the test and both digests");
             const retiredRead = await fireGatedCallback(retired, releaseRetired);
 
-            // Ordinary config changes use scheduleJob rather than a staged
-            // new Job. The first callback now outlives its registry entry.
+            // The first callback outlives its registry entry when a legacy
+            // cron update installs the replacement schedule.
             const changed = await api(server.baseUrl, "/config/cron", {
                 method: "PATCH", headers: json, body: JSON.stringify({value: REPLACEMENT})
             });

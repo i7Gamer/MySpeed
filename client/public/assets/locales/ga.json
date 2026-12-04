@@ -134,6 +134,7 @@
     "long_desc": "Sos ar feadh 12 uair an chloig",
     "custom": "Fad Saincheaptha",
     "quiet_hours": "Uaireanta ciúine",
+    "quiet_hours_unavailable": "Ní féidir uaireanta ciúine an nóid seo a athrú anseo. Oscail deais an nóid féin nó nuashonraigh an nód.",
     "quiet_hours_desc": "Ní ritear tástálacha sceidealta idir na hamanna seo gach lá. Ritheann tástálacha a thosaíonn tú féin i gcónaí.",
     "timezone": "Crios ama",
     "timezone_server": "Clog an fhreastalaí",
@@ -169,7 +170,9 @@
     "hours": "Uaireanta",
     "pause": "Sos",
     "language": "Athraigh teanga",
-    "quiet_hours_saved": "Sábháladh na huaireanta ciúine"
+    "quiet_hours_saved": "Sábháladh na huaireanta ciúine",
+    "frequency_schedule_pending": "Sábháladh minicíocht na dtástálacha, ach níorbh fhéidir an sceideal a nuashonrú.",
+    "quiet_hours_schedule_pending": "Sábháladh na huaireanta ciúine, ach níorbh fhéidir an sceideal a athnuachan."
   },
   "header": {
     "new_update": "Nuashonrú ar fáil",

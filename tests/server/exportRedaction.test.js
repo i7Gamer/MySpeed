@@ -367,13 +367,21 @@ describe("what a configUpdated event carries", () => {
      * every assertion here still passes while libreUrl goes out to the webhook
      * with its credential attached.
      */
-    it("is what updateValue announces with", () => {
-        const body = bodyOf(readSource("server/controller/config.js"), "const writeValue");
+    it("routes single and grouped writes through the same redacting announcement", () => {
+        const source = readSource("server/controller/config.js");
+        const announce = bodyOf(source, "const announceConfigChange");
 
-        assert.match(body, /triggerEvent\("configUpdated",[^)]*announcedValue\(/,
-            "the event is built inline again, so only the password is redacted");
-        assert.doesNotMatch(body, /key === "password" \? "protected" : newValue/,
-            "the inline redaction is back and libreUrl leaves with its credential");
+        assert.match(announce, /triggerEvent\("configUpdated",[^)]*announcedValue\(/,
+            "the event no longer applies the central redaction");
+        for (const caller of ["const writeValue", "const writeAndApplySchedule"]) {
+            const body = bodyOf(source, caller);
+
+            assert.match(body, /announceConfigChange\(/, caller + " skips the redacting helper");
+            assert.doesNotMatch(body, /triggerEvent\(\s*["']configUpdated["']/,
+                caller + " builds an event outside the redacting helper");
+            assert.doesNotMatch(body, /key === "password" \? "protected" : newValue/,
+                caller + " revived inline, password-only redaction");
+        }
     });
 
     /**

@@ -134,6 +134,7 @@
     "long_desc": "Pausa i 12 timmar",
     "custom": "Anpassad längd",
     "quiet_hours": "Tysta timmar",
+    "quiet_hours_unavailable": "Tysta timmar för den här noden kan inte ändras här. Öppna nodens egen kontrollpanel eller uppdatera noden.",
     "quiet_hours_desc": "Schemalagda tester hoppas över varje dag mellan dessa tider. Tester du startar själv körs alltid.",
     "timezone": "Tidszon",
     "timezone_server": "Serverklockan",
@@ -169,7 +170,9 @@
     "hours": "Timmar",
     "pause": "Pausa",
     "language": "Byt språk",
-    "quiet_hours_saved": "Tysta timmar sparade"
+    "quiet_hours_saved": "Tysta timmar sparade",
+    "frequency_schedule_pending": "Testfrekvensen har sparats, men schemat kunde inte uppdateras.",
+    "quiet_hours_schedule_pending": "De tysta timmarna har sparats, men schemat kunde inte uppdateras."
   },
   "header": {
     "new_update": "Uppdatering tillgänglig",

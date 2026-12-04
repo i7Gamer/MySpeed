@@ -134,6 +134,7 @@
     "long_desc": "Pausa durant 12 hores",
     "custom": "Durada personalitzada",
     "quiet_hours": "Hores de silenci",
+    "quiet_hours_unavailable": "No es poden editar les hores de silenci d’aquest node des d’aquí. Obre el seu tauler o actualitza el node.",
     "quiet_hours_desc": "Les proves programades s'ometen cada dia entre aquestes hores. Les proves que inicies tu sempre s'executen.",
     "timezone": "Fus horari",
     "timezone_server": "Rellotge del servidor",
@@ -169,7 +170,9 @@
     "hours": "Hores",
     "pause": "Pausa",
     "language": "Canvia l'idioma",
-    "quiet_hours_saved": "S'han desat les hores de silenci"
+    "quiet_hours_saved": "S'han desat les hores de silenci",
+    "frequency_schedule_pending": "S'ha desat la freqüència de les proves, però no s'ha pogut actualitzar la programació.",
+    "quiet_hours_schedule_pending": "Les hores de silenci s’han desat, però no s’ha pogut actualitzar la programació."
   },
   "header": {
     "new_update": "Actualització disponible",

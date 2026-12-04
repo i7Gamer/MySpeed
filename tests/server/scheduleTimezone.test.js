@@ -215,12 +215,14 @@ describe("the wiring", () => {
     it("restarts the schedule when the timezone is changed", () => {
         const patch = bodyIn("server/routes/config.js", 'app.patch("/:key"');
 
-        assert.match(patch, /timezone/,
-            "changing the timezone leaves the running schedule on the old one until a restart");
+        assert.match(patch, /config\.patchValue\(/, "timezone edits must go through the schedule coordinator");
+        assert.match(readSource("server/controller/config.js"),
+            /patchValue[\s\S]*?key === "timezone"\s*\? mutateAdminEntities\(\(\) => writeAndApplySchedule/,
+            "changing the timezone must apply the schedule before releasing the mutation");
     });
 
     it("reports the countdown in the configured zone", () => {
-        assert.match(readSource("server/routes/speedtests.js"), /getValue\("timezone"\)/,
+        assert.match(readSource("server/routes/speedtests.js"), /nextScheduledRun\(await config\.readScheduleConfig\(\)\)/,
             "the schedule fires in the configured zone and the countdown names the host clock");
     });
 });

@@ -529,18 +529,8 @@ app.get("/status", password(true), async (req, res) => {
     // flag below drops with it.
     const pendingRun = timer.pendingRunAt();
 
-    const nextTest = isUntrustedReader(req) ? null : pendingRun ?? timer.nextRun(
-        await config.getValue("cron"),
-        {
-            // The quiet window too, or the countdown names a test the scheduler
-            // will refuse and then resets to the next one it will also refuse.
-            start: await config.getValue("quietHoursStart"),
-            end: await config.getValue("quietHoursEnd")
-        },
-        // And on the clock the schedule itself runs on, or the countdown names
-        // a different moment from the one that will happen.
-        await config.getValue("timezone")
-    );
+    const nextTest = isUntrustedReader(req)
+        ? null : pendingRun ?? timer.nextScheduledRun(await config.readScheduleConfig());
 
     // getLatest strips a null error rather than reporting it, and answers
     // with undefined on an install that has never run a test - so absence is
@@ -561,8 +551,8 @@ app.get("/status", password(true), async (req, res) => {
         // exact confusion the scoping exists to end.
         recentFailures: await tests.countFailuresSince(
             new Date(Date.now() - RECENT_FAILURE_WINDOW_MS), scope ?? undefined),
-        // From the stored schedule rather than the running job, so it is right
-        // even before the timer has been started for the first time.
+        // From the running job once scheduling starts, with a stored estimate
+        // only before the first attempt.
         nextTest,
         // The offset delays each run by up to a few minutes so that every
         // instance does not test on the same tick, which makes the cron time the
