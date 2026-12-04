@@ -46,16 +46,46 @@ it("positively advertises grouped writes and reads only this node's stored windo
     assert.equal(timer.currentJob(), job);
 });
 
-it("does not disclose the quiet window or editing capability to preview readers", async () => {
+it("does not disclose or change quiet hours on a preview instance", async () => {
+    const job = timer.currentJob();
     process.env.PREVIEW_MODE = "true";
     try {
         const result = await api(server.baseUrl, "/config/quietHours");
         assert.equal(result.status, 403, result.text);
-        assert.equal(Object.hasOwn(result.body, "quietHoursStart"), false);
-        assert.equal(Object.hasOwn(result.body, "atomicQuietHours"), false);
+        for (const key of ["atomicQuietHours", ...Object.keys(ORIGINAL)])
+            assert.equal(Object.hasOwn(result.body, key), false, key);
+
+        const head = await api(server.baseUrl, "/config/quietHours", {method: "HEAD"});
+        assert.equal(head.status, 403);
+        assert.equal(head.text, "");
+        assert.equal((await save(NEXT)).status, 403);
     } finally {
         delete process.env.PREVIEW_MODE;
     }
+    assert.deepEqual(await saved(), ORIGINAL);
+    assert.equal(timer.currentJob(), job);
+});
+
+it("requires operator access for grouped quiet-hours reads and writes even in view mode", async () => {
+    const password = "QuietHoursFixture1!";
+    try {
+        await setConfig(server.config, "password", password);
+        await setConfig(server.config, "passwordLevel", "read");
+
+        const dashboard = await api(server.baseUrl, "/config");
+        assert.equal(dashboard.status, 200, dashboard.text);
+        assert.equal(dashboard.body.viewMode, true);
+        assert.equal((await api(server.baseUrl, "/config/quietHours")).status, 401);
+        assert.equal((await save(NEXT)).status, 401);
+
+        const operator = await api(server.baseUrl, "/config/quietHours", {headers: {"x-password": password}});
+        assert.equal(operator.status, 200, operator.text);
+        assert.deepEqual(operator.body, {atomicQuietHours: true, ...ORIGINAL});
+    } finally {
+        await setConfig(server.config, "passwordLevel", "none");
+        await setConfig(server.config, "password", "none");
+    }
+    assert.deepEqual(await saved(), ORIGINAL);
 });
 
 it("keeps all the old settings and the same job when the second edge write fails", async t => {
