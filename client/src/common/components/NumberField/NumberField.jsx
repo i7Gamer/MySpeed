@@ -37,7 +37,9 @@ export const NumberField = ({
     placeholder,
     disabled = false,
     id,
-    ariaLabel
+    ariaLabel,
+    ariaInvalid,
+    ariaDescribedBy
 }) => {
     const bounds = {min, max, step: stepSize(step)};
 
@@ -45,6 +47,8 @@ export const NumberField = ({
         <input
             id={id}
             aria-label={ariaLabel}
+            aria-invalid={ariaInvalid}
+            aria-describedby={ariaDescribedBy}
             type="number"
             // Without this a phone offers the full keyboard for a field that
             // only takes digits and a separator.

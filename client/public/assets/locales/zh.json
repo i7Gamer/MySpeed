@@ -533,6 +533,12 @@
   },
   "integrations": {
     "errors": {
+      "field_required": "请填写此字段。",
+      "field_length": "请勿超过 {{max}} 个字符。",
+      "field_format": "请使用指定格式。",
+      "field_choice": "请从列表中选择一个值。",
+      "field_number": "请输入数字。",
+      "field_integer": "请输入整数。",
       "save": "无法保存集成。",
       "delete": "无法删除集成。",
       "invalid": "请检查集成设置。",

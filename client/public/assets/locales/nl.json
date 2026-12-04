@@ -533,6 +533,12 @@
   },
   "integrations": {
     "errors": {
+      "field_required": "Vul dit veld in.",
+      "field_length": "Gebruik maximaal {{max}} tekens.",
+      "field_format": "Gebruik de aangegeven indeling.",
+      "field_choice": "Kies een waarde uit de lijst.",
+      "field_number": "Voer een getal in.",
+      "field_integer": "Voer een geheel getal in.",
       "save": "Kon de integratie niet opslaan.",
       "delete": "Kon de integratie niet verwijderen.",
       "invalid": "Controleer de instellingen voor de integratie.",

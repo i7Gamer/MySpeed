@@ -16,6 +16,16 @@
 .form-field-error
   color: $accent-danger !important
 
+.form-field-has-message
+  flex-wrap: wrap
+  row-gap: 0.4rem
+
+.form-field-error-message
+  flex-basis: 100%
+  margin: 0
+  color: $accent-danger
+  font-size: $dialog-body
+
 // Capped as well as proportional, so a wider dialog gives its extra room to the
 // label rather than to an input that is already long enough for any value it
 // holds. The labels are what run out of room first - a German field name wraps

@@ -565,6 +565,12 @@
   },
   "integrations": {
     "errors": {
+      "field_required": "Wypełnij to pole.",
+      "field_length": "Użyj maksymalnie {{max}} znaków.",
+      "field_format": "Użyj podanego formatu.",
+      "field_choice": "Wybierz wartość z listy.",
+      "field_number": "Wpisz liczbę.",
+      "field_integer": "Wpisz liczbę całkowitą.",
       "save": "Nie udało się zapisać integracji.",
       "delete": "Nie udało się usunąć integracji.",
       "invalid": "Sprawdź ustawienia integracji.",

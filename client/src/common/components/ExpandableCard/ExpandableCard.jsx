@@ -12,11 +12,15 @@ export const ExpandableCard = ({
     actions,
     feedback,
     children,
+    bodyRef,
     defaultExpanded = false,
+    expanded: controlledExpanded,
+    onExpandedChange,
     error = false,
     success = false
 }) => {
-    const [expanded, setExpanded] = useState(defaultExpanded);
+    const [localExpanded, setLocalExpanded] = useState(defaultExpanded);
+    const expanded = controlledExpanded ?? localExpanded;
 
     return (
         <div className={`expandable-card ${error ? "card-error" : ""} ${success ? "card-success" : ""}`}>
@@ -27,7 +31,7 @@ export const ExpandableCard = ({
                 keeps Enter on a card action from toggling the panel; the
                 actions' own clicks already stop their propagation. */}
             <div className="expandable-card-header" aria-expanded={expanded}
-                 {...clickable(() => setExpanded(!expanded))}>
+                 {...clickable(() => (onExpandedChange ?? setLocalExpanded)(!expanded))}>
                 <div className="expandable-card-info">
                     {icon && (
                         <div className="expandable-card-icon">
@@ -59,7 +63,7 @@ export const ExpandableCard = ({
 
             {feedback}
             {expanded && (
-                <div className="expandable-card-body">
+                <div className="expandable-card-body" ref={bodyRef}>
                     {children}
                 </div>
             )}
