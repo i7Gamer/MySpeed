@@ -24,10 +24,14 @@ export default {
 export const trackTimerJobs = () => {
     const jobs = new Set();
     ownedJobs = jobs;
+    const pending = () => [...jobs].filter(job => job.running > 0);
 
-    return async () => {
-        while ([...jobs].some(job => job.running > 0)) await sleep(25);
-        ownedJobs = undefined;
-        jobs.clear();
+    return {
+        pending,
+        drain: async () => {
+            while (pending().length) await sleep(25);
+            ownedJobs = undefined;
+            jobs.clear();
+        }
     };
 };
