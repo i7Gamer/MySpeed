@@ -21,6 +21,8 @@ let hangClosed = 0;
 const CSV_BODY = "id,ping,download\r\n1,10,100";
 
 const NODE_PASSWORD = "childsecret";
+const BASE_PATH = "/monitor";
+const QUIET_HOURS = {atomicQuietHours: true, quietHoursStart: "21:00", quietHoursEnd: "07:00", timezone: "Etc/UTC"};
 
 /**
  * A stand-in for a child MySpeed instance. It answers the handshake
@@ -44,7 +46,18 @@ const startUpstream = () => new Promise((resolve) => {
                 }));
             }
 
-            res.writeHead(200, {"content-type": "application/json"});
+            // A child cannot choose the dashboard's cache policy. Use the
+            // same upstream header on an ordinary route and a schedule read.
+            const headers = {"content-type": "application/json", "cache-control": "public, max-age=300"};
+            if (/^\/api\/config\/quietHours\/?(?:\?|$)/i.test(req.url)) {
+                if (req.url.endsWith("?legacy")) {
+                    res.writeHead(404, headers);
+                    return res.end(JSON.stringify({message: "Route not found"}));
+                }
+                res.writeHead(200, headers);
+                return res.end(JSON.stringify(QUIET_HOURS));
+            }
+            res.writeHead(200, headers);
             return res.end(JSON.stringify({ping: "25", download: "100", viewMode: false}));
         }
 
@@ -122,6 +135,7 @@ before(async () => {
     // default - a real node is never the machine MySpeed itself runs on. This is
     // the documented opt-out, and exercising it here keeps it honest.
     process.env.ALLOW_LOCAL_NODES = "true";
+    process.env.BASE_PATH = BASE_PATH;
 
     server = await bootServer();
     upstream = await startUpstream();
@@ -139,6 +153,7 @@ before(async () => {
 after(async () => {
     await new Promise((resolve) => upstream.close(resolve));
     await server?.close();
+    delete process.env.BASE_PATH;
 });
 
 describe("node proxy", () => {
@@ -151,6 +166,43 @@ describe("node proxy", () => {
 
         assert.equal(status, 200);
         assert.deepEqual(body, {paused: false, running: false});
+    });
+
+    it("makes selected-node quiet-hours GET uncacheable through a base path", async () => {
+        const reply = await api(server.baseUrl + BASE_PATH, `/nodes/${nodeId}/config/quietHours?capability`,
+            {cache: "no-store"});
+
+        assert.equal(reply.status, 200, reply.text);
+        assert.deepEqual(reply.body, QUIET_HOURS);
+        assert.equal(received.at(-1).url, "/api/config/quietHours?capability");
+        assert.equal(reply.headers.get("cache-control"), "no-store");
+    });
+
+    it("makes the equivalent HEAD uncacheable too", async () => {
+        const reply = await api(server.baseUrl, `/nodes/${nodeId}/config/QuietHours/`, {method: "HEAD"});
+
+        assert.equal(reply.status, 200);
+        assert.equal(reply.text, "");
+        assert.equal(received.at(-1).method, "HEAD");
+        assert.equal(reply.headers.get("cache-control"), "no-store");
+    });
+
+    it("does not cache an older selected node's missing capability", async () => {
+        const reply = await api(server.baseUrl, `/nodes/${nodeId}/config/quietHours?legacy`);
+
+        assert.equal(reply.status, 404, reply.text);
+        assert.deepEqual(reply.body, {message: "Route not found"});
+        assert.equal(reply.headers.get("cache-control"), "no-store");
+    });
+
+    it("does not accept the child's cache policy for other requests", async () => {
+        for (const [method, path] of [["GET", "/config"], ["PATCH", "/config/quietHours"]]) {
+            const reply = await api(server.baseUrl, `/nodes/${nodeId}${path}`, {method});
+
+            assert.equal(reply.status, 200, reply.text);
+            assert.equal(received.at(-1).method, method);
+            assert.equal(reply.headers.get("cache-control"), null);
+        }
     });
 
     /**

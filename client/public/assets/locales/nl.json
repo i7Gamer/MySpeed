@@ -134,6 +134,7 @@
     "long_desc": "Pauzeer gedurende 12 uur",
     "custom": "Aangepaste duur",
     "quiet_hours": "Stille uren",
+    "quiet_hours_unavailable": "Je kunt de stille uren voor dit knooppunt hier niet aanpassen. Open het eigen dashboard van het knooppunt of werk het knooppunt bij.",
     "quiet_hours_desc": "Geplande tests worden elke dag tussen deze tijden overgeslagen. Tests die je zelf start, lopen altijd.",
     "timezone": "Tijdzone",
     "timezone_server": "Serverklok",
@@ -169,7 +170,8 @@
     "hours": "Uren",
     "pause": "Pauze",
     "language": "Taal wijzigen",
-    "quiet_hours_saved": "Stille uren opgeslagen"
+    "quiet_hours_saved": "Stille uren opgeslagen",
+    "quiet_hours_schedule_pending": "De stille uren zijn opgeslagen, maar het schema kon niet worden vernieuwd."
   },
   "header": {
     "new_update": "Update beschikbaar",

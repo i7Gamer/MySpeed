@@ -21,17 +21,27 @@ const fixture = (t, {offset = true} = {}) => {
     const pause = {currentState: false};
     const controls = {closed: false, quiet: false, onRead: async () => {}};
     let nextId = 0;
-    const config = {getValue: async key => {
+    const read = async key => {
         reads.push(key);
         if (controls.closed) throw new Error("configuration database closed");
         await controls.onRead(key);
-        return key === "scheduleOffset" ? String(offset) : undefined;
-    }};
+    };
+    const config = {
+        getValue: async key => {
+            await read(key);
+            return key === "scheduleOffset" ? String(offset) : undefined;
+        },
+        readScheduleConfig: async () => {
+            await read("quietHoursSnapshot");
+            return {};
+        }
+    };
     const mocks = {
         "../controller/pause.js": pause,
         "../controller/config.js": config,
         "node-schedule": {scheduleJob: () => ({cancel() {}})},
         "./speedtest.js": {create: async kind => { rounds.push(kind); }},
+        "../util/speedtest.js": {isShuttingDown: () => false},
         "./digestReport.js": {runDigest: async () => {}},
         "../util/quietHours.js": {isQuietHour: () => controls.quiet},
         "../util/timezone.js": {serverZone: undefined, zoneFromName: () => undefined},
@@ -78,7 +88,7 @@ it("the final generation guard rejects rescheduling during the post-delay read",
     const f = fixture(t);
     const running = f.timer.runTask();
     await f.delayStarted;
-    f.controls.onRead = async key => { if (key === "timezone") f.timer.startTimer(OTHER_CRON); };
+    f.controls.onRead = async key => { if (key === "quietHoursSnapshot") f.timer.startTimer(OTHER_CRON); };
     f.wake();
     await running;
     assert.deepEqual(f.rounds, []);
@@ -93,7 +103,7 @@ it("the final guard also protects runs without an offset", async t => {
 
 it("startup still notices a pause during its final configuration read", async t => {
     const f = fixture(t);
-    f.controls.onRead = async key => { if (key === "timezone") f.pause.currentState = true; };
+    f.controls.onRead = async key => { if (key === "quietHoursSnapshot") f.pause.currentState = true; };
     await f.timer.runTask({immediate: true});
     assert.deepEqual(f.rounds, []);
     assert.ok(!f.reads.includes("scheduleOffset"));

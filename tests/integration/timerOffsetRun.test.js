@@ -329,8 +329,8 @@ describe("the quiet hours beginning during the offset delay", () => {
  *
  * The generation counter only closes the window between the offset's sleep and
  * the speedtest for as long as nothing is awaited after its guard. Reading the
- * quiet window is two config reads, and a PATCH /config/cron arriving while
- * those were in flight was seen by no guard at all - the one before them had
+ * quiet window reads a config snapshot, and a PATCH /config/cron arriving while
+ * it was in flight was seen by no guard at all - the one before it had
  * already passed - so one test still fired from the schedule that had just been
  * replaced, which is the exact failure the counter exists to catch.
  *
@@ -344,10 +344,12 @@ describe("a reschedule landing while the post-delay quiet hours are read", () =>
 
     let configModel;
     let realFindByPk;
+    let realFindAll;
 
     before(async () => {
         configModel = (await import("../../server/models/Config.js")).default;
         realFindByPk = configModel.findByPk;
+        realFindAll = configModel.findAll;
     });
 
     /**
@@ -379,16 +381,20 @@ describe("a reschedule landing while the post-delay quiet hours are read", () =>
     const answerConfigReads = (onQuietHoursRead) => {
         configModel.findByPk = async (key, ...rest) => {
             if (key === "scheduleOffset") return {value: "true"};
-
-            if (key === "quietHoursStart" || key === "quietHoursEnd") {
-                onQuietHoursRead();
-                return {value: QUIET_HOURS_OFF};
-            }
-
             return realFindByPk.call(configModel, key, ...rest);
         };
+        configModel.findAll = async options => {
+            if (!options?.where?.key?.includes?.("quietHoursStart"))
+                return realFindAll.call(configModel, options);
+            onQuietHoursRead();
+            return ["quietHoursStart", "quietHoursEnd", "timezone"]
+                .map(key => ({key, value: QUIET_HOURS_OFF}));
+        };
 
-        return () => { configModel.findByPk = realFindByPk; };
+        return () => {
+            configModel.findByPk = realFindByPk;
+            configModel.findAll = realFindAll;
+        };
     };
 
     it("does not test", async () => {

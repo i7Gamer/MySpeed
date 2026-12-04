@@ -134,6 +134,7 @@
     "long_desc": "Pause for 12 hours",
     "custom": "Custom Duration",
     "quiet_hours": "Quiet hours",
+    "quiet_hours_unavailable": "Quiet hours can't be edited for this node from here. Open the node's own dashboard or update MySpeed on that node.",
     "quiet_hours_desc": "Scheduled tests are skipped every day between these times. Tests you start yourself always run.",
     "timezone": "Timezone",
     "timezone_server": "Server clock",
@@ -169,7 +170,8 @@
     "hours": "Hours",
     "pause": "Pause",
     "language": "Change language",
-    "quiet_hours_saved": "Quiet hours saved"
+    "quiet_hours_saved": "Quiet hours saved",
+    "quiet_hours_schedule_pending": "Quiet hours were saved, but the schedule could not be refreshed."
   },
   "header": {
     "new_update": "Update available",

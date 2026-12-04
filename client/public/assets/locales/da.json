@@ -134,6 +134,7 @@
     "long_desc": "Pause i 12 timer",
     "custom": "Brugerdefineret Varighed",
     "quiet_hours": "Stilletimer",
+    "quiet_hours_unavailable": "Stilletimer for denne node kan ikke ændres her. Åbn nodens eget kontrolpanel, eller opdater noden.",
     "quiet_hours_desc": "Planlagte tests springes over hver dag mellem disse tidspunkter. Tests, du selv starter, kører altid.",
     "timezone": "Tidszone",
     "timezone_server": "Serverens ur",
@@ -169,7 +170,8 @@
     "hours": "Timer",
     "pause": "Pause",
     "language": "Skift sprog",
-    "quiet_hours_saved": "Stilletimer gemt"
+    "quiet_hours_saved": "Stilletimer gemt",
+    "quiet_hours_schedule_pending": "De stille timer er gemt, men tidsplanen kunne ikke opdateres."
   },
   "header": {
     "new_update": "Opdatering tilgængelig",

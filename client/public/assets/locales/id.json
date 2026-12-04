@@ -134,6 +134,7 @@
     "long_desc": "Jeda selama 12 jam",
     "custom": "Durasi khusus",
     "quiet_hours": "Jam tenang",
+    "quiet_hours_unavailable": "Jam tenang untuk node ini tidak dapat diubah dari sini. Buka dasbor node itu sendiri atau perbarui node.",
     "quiet_hours_desc": "Pengujian terjadwal dilewati setiap hari di antara jam-jam ini. Pengujian yang Anda mulai sendiri selalu dijalankan.",
     "timezone": "Zona waktu",
     "timezone_server": "Jam server",
@@ -169,7 +170,8 @@
     "hours": "Jam",
     "pause": "Jeda",
     "language": "Ubah bahasa",
-    "quiet_hours_saved": "Jam tenang tersimpan"
+    "quiet_hours_saved": "Jam tenang tersimpan",
+    "quiet_hours_schedule_pending": "Jam tenang telah disimpan, tetapi jadwal tidak dapat diperbarui."
   },
   "header": {
     "new_update": "Pembaruan tersedia",

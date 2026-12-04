@@ -134,6 +134,7 @@
     "long_desc": "Pausa per 12 ore",
     "custom": "Durata Personalizzata",
     "quiet_hours": "Ore di silenzio",
+    "quiet_hours_unavailable": "Non puoi modificare le ore di silenzio di questo nodo da qui. Apri la dashboard del nodo o aggiornalo.",
     "quiet_hours_desc": "I test pianificati vengono saltati ogni giorno tra questi orari. I test che avvii tu vengono sempre eseguiti.",
     "timezone": "Fuso orario",
     "timezone_server": "Orologio del server",
@@ -169,7 +170,8 @@
     "hours": "Ore",
     "pause": "Pausa",
     "language": "Cambiare la lingua",
-    "quiet_hours_saved": "Ore di silenzio salvate"
+    "quiet_hours_saved": "Ore di silenzio salvate",
+    "quiet_hours_schedule_pending": "Le ore di silenzio sono state salvate, ma non è stato possibile aggiornare la pianificazione."
   },
   "header": {
     "new_update": "Aggiornamento disponibile",

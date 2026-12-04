@@ -134,6 +134,7 @@
     "long_desc": "Pozastavit na 12 hodin",
     "custom": "Vlastní doba",
     "quiet_hours": "Tiché hodiny",
+    "quiet_hours_unavailable": "Tiché hodiny tohoto uzlu zde nelze upravit. Otevřete jeho vlastní panel nebo uzel aktualizujte.",
     "quiet_hours_desc": "Plánované testy se mezi těmito časy každý den vynechávají. Testy, které spustíte sami, proběhnou vždy.",
     "timezone": "Časové pásmo",
     "timezone_server": "Čas serveru",
@@ -169,7 +170,8 @@
     "hours": "Hodiny",
     "pause": "Pozastavit",
     "language": "Změnit jazyk",
-    "quiet_hours_saved": "Tiché hodiny uloženy"
+    "quiet_hours_saved": "Tiché hodiny uloženy",
+    "quiet_hours_schedule_pending": "Klidové hodiny byly uloženy, ale plán se nepodařilo obnovit."
   },
   "header": {
     "new_update": "K dispozici je aktualizace",

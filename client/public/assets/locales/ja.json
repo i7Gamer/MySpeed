@@ -134,6 +134,7 @@
     "long_desc": "12 時間一時停止",
     "custom": "カスタム期間",
     "quiet_hours": "サイレント時間",
+    "quiet_hours_unavailable": "ここからこのノードのサイレント時間は変更できません。ノード自身のダッシュボードを開くか、ノードを更新してください。",
     "quiet_hours_desc": "毎日この時間帯には、スケジュールされたテストはスキップされます。自分で開始したテストは常に実行されます。",
     "timezone": "タイムゾーン",
     "timezone_server": "サーバーの時計",
@@ -169,7 +170,8 @@
     "hours": "時間",
     "pause": "一時停止",
     "language": "言語を変更",
-    "quiet_hours_saved": "サイレント時間を保存しました"
+    "quiet_hours_saved": "サイレント時間を保存しました",
+    "quiet_hours_schedule_pending": "休止時間は保存されましたが、スケジュールを更新できませんでした。"
   },
   "header": {
     "new_update": "アップデートがあります",

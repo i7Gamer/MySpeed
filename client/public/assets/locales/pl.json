@@ -134,6 +134,7 @@
     "long_desc": "Wstrzymaj na 12 godzin",
     "custom": "Niestandardowy czas",
     "quiet_hours": "Godziny ciszy",
+    "quiet_hours_unavailable": "Nie można tutaj zmienić godzin ciszy tego węzła. Otwórz jego własny panel lub zaktualizuj węzeł.",
     "quiet_hours_desc": "Zaplanowane testy są pomijane codziennie w tym przedziale. Testy uruchamiane przez Ciebie wykonują się zawsze.",
     "timezone": "Strefa czasowa",
     "timezone_server": "Zegar serwera",
@@ -169,7 +170,8 @@
     "hours": "Godziny",
     "pause": "Wstrzymaj",
     "language": "Zmień język",
-    "quiet_hours_saved": "Godziny ciszy zapisane"
+    "quiet_hours_saved": "Godziny ciszy zapisane",
+    "quiet_hours_schedule_pending": "Godziny ciszy zostały zapisane, ale nie udało się odświeżyć harmonogramu."
   },
   "header": {
     "new_update": "Aktualizacja dostępna",

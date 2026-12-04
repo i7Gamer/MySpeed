@@ -134,6 +134,7 @@
     "long_desc": "Pausa por 12 horas",
     "custom": "Duración personalizada",
     "quiet_hours": "Horas de silencio",
+    "quiet_hours_unavailable": "No puedes editar las horas de silencio de este nodo desde aquí. Abre su propio panel o actualiza el nodo.",
     "quiet_hours_desc": "Los tests programados se omiten todos los días entre estas horas. Los tests que inicies tú siempre se ejecutan.",
     "timezone": "Zona horaria",
     "timezone_server": "Reloj del servidor",
@@ -169,7 +170,8 @@
     "hours": "Horas",
     "pause": "Pausar",
     "language": "Cambiar de idioma",
-    "quiet_hours_saved": "Horas de silencio guardadas"
+    "quiet_hours_saved": "Horas de silencio guardadas",
+    "quiet_hours_schedule_pending": "Se guardaron las horas de silencio, pero no se pudo actualizar la programación."
   },
   "header": {
     "new_update": "Actualización disponible",

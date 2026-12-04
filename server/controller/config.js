@@ -20,7 +20,7 @@ import path from 'node:path';
 import * as interfaces from '../util/loadInterfaces.js';
 import { destroyAllSessions } from '../util/session.js';
 import * as pauseController from './pause.js';
-import { QUIET_HOURS_OFF, isValidTimeOfDay } from '../util/quietHours.js';
+import { QUIET_HOURS_OFF, isValidTimeOfDay, parseTimeOfDay } from '../util/quietHours.js';
 import { isKnownTimeZone } from '../util/timezone.js';
 import { withoutUrlCredentials } from '../util/urlCredentials.js';
 import { ALLOWED_PROTOCOLS } from '../util/safeUrl.js';
@@ -364,11 +364,63 @@ export const getValue = async (key) => {
     return (await config.findByPk(key))?.value;
 }
 
+const QUIET_KEYS = ["timezone", "quietHoursStart", "quietHoursEnd"];
+const SCHEDULE_KEYS = [...QUIET_KEYS, "cron"];
+
+// A single read cannot straddle a commit and combine the wrong zone/window.
+export const readScheduleConfig = async (transaction) => Object.fromEntries(
+    (await config.findAll({where: {key: SCHEDULE_KEYS}, raw: true, transaction}))
+        .map(({key, value}) => [key, value]));
+
+// Both public scheduling writes call this while they own mutateAdminEntities.
+// Keep the writes, coherent read and synchronous application in that turn:
+// no newer config update can install its timer first and then be overwritten.
+const writeAndApplySchedule = async (changes) => {
+    const {cron, timezone, changed} = await db.transaction(async transaction => {
+        const stored = await readScheduleConfig(transaction);
+        if (SCHEDULE_KEYS.some(key => stored[key] === undefined))
+            throw new Error("Cannot update schedule: schedule settings are missing");
+        const changed = Object.keys(changes).filter(key => stored[key] !== changes[key]);
+        for (const key of changed)
+            await config.update({value: changes[key]}, {where: {key}, transaction});
+        return {...stored, ...changes, changed};
+    });
+    const scheduleApplied = timer.reconcileRestoredTimer(cron, timezone);
+    for (const key of changed) announceConfigChange(key, changes[key]);
+    return {updated: true, scheduleApplied};
+};
+
+export const saveQuietHours = (input) => mutateAdminEntities(async () => {
+    const changes = {};
+    for (const key of QUIET_KEYS) {
+        if (typeof input?.[key] !== "string") return {error: `Provide ${key} as text`};
+        const validated = await validateInput(key, input[key]);
+        if (typeof validated === "string") return {error: validated};
+        changes[key] = validated.value;
+    }
+    const {quietHoursStart: start, quietHoursEnd: end} = changes;
+    if ((start === QUIET_HOURS_OFF) !== (end === QUIET_HOURS_OFF)
+        || (start !== QUIET_HOURS_OFF && parseTimeOfDay(start) === parseTimeOfDay(end))) {
+        return {error: "Set both ends of the quiet-hours window to different times, or turn both off"};
+    }
+
+    // The old job survives any refused database write. A post-commit scheduler
+    // refusal is a separate outcome; don't report a saved window as rejected.
+    return writeAndApplySchedule(changes);
+});
+
+// Legacy single-key clients still save one value. Their resulting re-arm is
+// owned by the same queue as a quiet-hours save or configuration restore.
+export const patchValue = async (key, value) => key === "cron" || key === "timezone"
+    ? mutateAdminEntities(() => writeAndApplySchedule({[key]: value}))
+    : {updated: Boolean(await updateValue(key, value))};
+
 export const updateValue = (key, newValue) => {
     const write = () => writeValue(key, newValue);
     // A security write cannot join an import/reset transaction accidentally and
     // revoke credentials or advance policy for a transaction that rolls back.
-    return key === "password" || key === "passwordLevel" ? mutateAdminEntities(write) : write();
+    return key === "password" || key === "passwordLevel" || SCHEDULE_KEYS.includes(key)
+        ? mutateAdminEntities(write) : write();
 };
 
 const writeValue = async (key, newValue) => {
@@ -395,6 +447,11 @@ const writeValue = async (key, newValue) => {
     if (key === "password") destroyAllSessions();
     if (key === "passwordLevel") advanceAuthPolicy();
 
+    announceConfigChange(key, newValue);
+    return result;
+}
+
+const announceConfigChange = (key, newValue) => {
     // Not awaited - an integration is allowed to be slow, and a caller waiting
     // on a config save should not wait on a webhook - but its rejection is
     // caught rather than dropped. triggerEvent already contains a failing
@@ -402,8 +459,6 @@ const writeValue = async (key, newValue) => {
     // to the process-level unhandledRejection hook.
     triggerEvent("configUpdated", {key: key, value: announcedValue(key, newValue)})
         .catch((error) => console.error(`Could not announce the change to '${key}': ${toErrorMessage(error)}`));
-
-    return result;
 }
 
 /**
