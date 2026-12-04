@@ -9,7 +9,9 @@ import { promisify } from "node:util";
 
 const run = promisify(execFile);
 const ROOT = new URL("../../", import.meta.url);
-const FIXTURE_TIMEOUT_MS = 75;
+// The deadline includes listener close. Leave headroom for a busy runner so
+// the intentionally stuck job reaches the scheduled-callbacks diagnostic.
+const FIXTURE_TIMEOUT_MS = 500;
 
 it("fails its isolated process when a scheduled callback cannot finish", async t => {
     const scratch = await mkdtemp(path.join(os.tmpdir(), "myspeed-teardown-deadline-"));
