@@ -259,6 +259,28 @@ describe("node targets", () => {
 // Last: tripping a limiter leaves this client throttled for the rest of the
 // window, which would fail anything that ran after it.
 describe("rate limiting", () => {
+    it("meters statistics before authentication without blocking other API routes", async () => {
+        const statistics = "/speedtests/statistics?range=all";
+        const requestsPerMinute = 60;
+        const secondsPerWindow = 60;
+
+        // One normal read. Fill the remaining tickets with credential-free
+        // requests to this disposable instance: they never query statistics
+        // or compare a password. The untrusted forwarding header must not
+        // create a second rate-limit identity for the same loopback peer.
+        assert.equal((await api(server.baseUrl, statistics)).status, 200);
+        for (let admitted = 1; admitted < requestsPerMinute; admitted++)
+            assert.equal((await asRemote(statistics)).status, 401);
+
+        const denied = await asRemote(statistics);
+        assert.equal(denied.status, 429);
+        const retryAfter = Number(denied.headers.get("retry-after"));
+        assert.ok(Number.isInteger(retryAfter) && retryAfter > 0 && retryAfter <= secondsPerWindow);
+        // Not a generic API lockout: a different protected path still
+        // reaches authentication instead of sharing the statistics quota.
+        assert.equal((await asRemote("/config")).status, 401);
+    });
+
     it("refuses a caller hammering an expensive endpoint", async () => {
         const range = "from=2026-08-01&to=2026-08-07";
         let refused = null;
