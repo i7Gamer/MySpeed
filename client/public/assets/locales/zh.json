@@ -382,6 +382,10 @@
     "interface_unusable": "配置的网络接口没有可用的地址，因此测速未执行。"
   },
   "statistics": {
+    "request_errors": {
+      "range_too_large": "所选范围过大。请选择更短的时间段，或仅选择一个测试目标。",
+      "busy": "统计功能当前繁忙，请稍后重试。"
+    },
     "average": "平均",
     "compare": {
       "note": "与 {{from}} – {{to}} 相比的变化",

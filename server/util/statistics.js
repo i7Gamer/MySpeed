@@ -228,15 +228,22 @@ const consistencyScore = (values) => {
 const NO_READING = NaN;
 const INITIAL_CAPACITY = 1024;
 const GROWTH_FACTOR = 2;
+// Allow for the typed columns plus the indices and measurement scratch used
+// during aggregation. String storage, when actually retained, is additional.
+const STATISTICS_SLOT_BYTES = 128;
+const UTF16_UNIT_BYTES = 2;
 const FAILED = 1;
 
 const READING_COLUMNS = ["ping", "jitter", "download", "upload", "duration", "downloadLatency", "uploadLatency"];
+const TYPED_BYTES_PER_SLOT = Float64Array.BYTES_PER_ELEMENT * (1 + READING_COLUMNS.length)
+    + Uint8Array.BYTES_PER_ELEMENT + Uint32Array.BYTES_PER_ELEMENT;
 
 const readingOrNull = (value) => Number.isNaN(value) ? null : value;
 
 export class StatisticsColumns {
     #length = 0;
     #capacity;
+    #reserve;
     #placeable = 0;
     #succeeded = 0;
     #ordered = true;
@@ -257,8 +264,10 @@ export class StatisticsColumns {
     #bytesUploaded = null;
 
     /** @param capacity the rows expected; a guess, since the store grows past it */
-    constructor(capacity = INITIAL_CAPACITY) {
+    constructor(capacity = INITIAL_CAPACITY, reserve) {
+        this.#reserve = reserve;
         this.#capacity = Math.max(1, Math.trunc(capacity) || 1);
+        this.#reserve?.(this.#capacity * STATISTICS_SLOT_BYTES);
         this.instant = new Float64Array(this.#capacity);
         this.failed = new Uint8Array(this.#capacity);
         this.target = new Uint32Array(this.#capacity);
@@ -274,17 +283,31 @@ export class StatisticsColumns {
     }
 
     #grow() {
-        this.#capacity *= GROWTH_FACTOR;
-        for (const column of ["instant", "failed", "target", ...READING_COLUMNS]) {
-            const grown = new this[column].constructor(this.#capacity);
-            grown.set(this[column]);
-            this[column] = grown;
+        const newCapacity = this.#capacity * GROWTH_FACTOR;
+        // Charge the old typed slab while copying it to its replacement.
+        // Releasing these references is not a V8 GC/RSS promise.
+        const release = this.#reserve?.temporarily?.(this.#capacity * TYPED_BYTES_PER_SLOT);
+        try {
+            this.#reserve?.((newCapacity - this.#capacity) * STATISTICS_SLOT_BYTES);
+            this.#capacity = newCapacity;
+            for (const column of ["instant", "failed", "target", ...READING_COLUMNS]) {
+                const grown = new this[column].constructor(this.#capacity);
+                grown.set(this[column]);
+                this[column] = grown;
+            }
+        } finally {
+            release?.();
         }
+    }
+
+    #chargeText(value) {
+        if (typeof value === "string") this.#reserve?.(value.length * UTF16_UNIT_BYTES);
     }
 
     #codeOf(targetId) {
         let code = this.#targetCodes.get(targetId);
         if (code === undefined) {
+            this.#chargeText(targetId);
             code = this.#targets.length;
             this.#targets.push(targetId);
             this.#targetCodes.set(targetId, code);
@@ -294,9 +317,15 @@ export class StatisticsColumns {
 
     #errorRecordOf(error, provider) {
         let byError = this.#errorPairs.get(provider);
-        if (byError === undefined) this.#errorPairs.set(provider, byError = new Map());
+        if (byError === undefined) {
+            this.#chargeText(provider);
+            this.#errorPairs.set(provider, byError = new Map());
+        }
         let record = byError.get(error);
-        if (record === undefined) byError.set(error, record = Object.freeze({error, provider}));
+        if (record === undefined) {
+            this.#chargeText(error);
+            byError.set(error, record = Object.freeze({error, provider}));
+        }
         return record;
     }
 
@@ -312,8 +341,10 @@ export class StatisticsColumns {
         const created = entry.created;
         const time = new Date(created).getTime();
         this.instant[index] = time;
-        if (Number.isNaN(time) || typeof created !== "string" || new Date(time).toISOString() !== created)
+        if (Number.isNaN(time) || typeof created !== "string" || new Date(time).toISOString() !== created) {
+            this.#chargeText(created);
             this.#createdAsStored.set(index, created);
+        }
         // Undateable rows still count in aggregates, but have no position on
         // charts, hourly averages or the reliability timeline.
         if (!Number.isNaN(time)) {

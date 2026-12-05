@@ -382,6 +382,10 @@
     "interface_unusable": "Yapılandırılan ağ arayüzünün kullanılabilir bir adresi yok, bu yüzden test çalıştırılmadı."
   },
   "statistics": {
+    "request_errors": {
+      "range_too_large": "Bu seçim çok büyük. Daha kısa bir dönem veya tek bir hedef seçin.",
+      "busy": "İstatistikler şu anda meşgul. Biraz sonra tekrar deneyin."
+    },
     "average": "Ortalama",
     "compare": {
       "note": "{{from}} – {{to}} ile karşılaştırıldığında değişimler",

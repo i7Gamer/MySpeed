@@ -150,3 +150,39 @@ describe("the whole download deadline", () => {
             }}), error);
     });
 });
+
+describe("the release file byte budget", () => {
+    const receive = (destination, maxBytes, chunks, length) => downloadToFile("https://download.invalid/asset", destination, {
+        maxBytes,
+        client: (_url, callback) => {
+            const response = Object.assign(new PassThrough(), {statusCode: 200,
+                headers: length === undefined ? {} : {"content-length": String(length)}});
+            queueMicrotask(() => {
+                callback(response);
+                for (const chunk of chunks) response.write(chunk);
+                response.end();
+            });
+            return requestDouble();
+        }
+    });
+
+    it("accepts exactly the budget across multiple chunks", async () => {
+        const destination = path.join(directory, "exact-budget");
+        await receive(destination, 4, ["ab", "cd"]);
+        assert.equal(fs.readFileSync(destination, "utf8"), "abcd");
+    });
+
+    it("counts bytes when the final response omits or understates the size and removes partial output", async () => {
+        for (const length of [undefined, 1]) {
+            const destination = path.join(directory, `actual-budget-${length}`);
+            await assert.rejects(receive(destination, 4, ["ab", "cde"], length), /byte limit/i);
+            assert.equal(fs.existsSync(destination), false);
+        }
+    });
+
+    it("rejects an advertised size over the budget before creating a file", async () => {
+        const destination = path.join(directory, "advertised-budget");
+        await assert.rejects(receive(destination, 4, [], 5), /byte limit/i);
+        assert.equal(fs.existsSync(destination), false);
+    });
+});

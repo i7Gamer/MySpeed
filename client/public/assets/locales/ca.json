@@ -388,6 +388,10 @@
     "interface_unusable": "La interfície de xarxa configurada no té cap adreça utilitzable, així que la prova no s'ha executat."
   },
   "statistics": {
+    "request_errors": {
+      "range_too_large": "Aquesta selecció és massa gran. Trieu un període més curt o una sola destinació.",
+      "busy": "Les estadístiques estan ocupades. Torneu-ho a provar d’aquí a poc."
+    },
     "average": "Mitjana",
     "compare": {
       "note": "Canvis respecte a {{from}} – {{to}}",

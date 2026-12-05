@@ -13,9 +13,9 @@ const ignoreError = () => {};
  * same TCP socket. Only pre-handoff failures retry, never SMTP authentication
  * or a message that might already have been delivered.
  *
- * lookup/dial and an optional internal cancellation signal let tests exercise
- * socket ownership without contacting a real relay. No configuration fields or
- * new total-send/DNS deadlines are introduced.
+ * lookup/dial let tests exercise socket ownership without contacting a real
+ * relay. On a live send, its signal also cancels a pre-handoff connection;
+ * a late resolver result then cannot start a dial.
  */
 export const createSmtpSocket = ({lookup = smtpResolver.lookup, signal, dial} = {}) => (options, callback) => {
     let settled = false;

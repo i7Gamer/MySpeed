@@ -1,3 +1,15 @@
+import { act, cleanup, click, createElement as h, render, settle, window } from "../helpers/renderHarness.js";
+import { Chart } from "chart.js";
+import { useState } from "react";
+import { MemoryRouter, useSearchParams } from "react-router-dom";
+import { Statistics } from "@/pages/Statistics/Statistics";
+import { AlertProvider } from "@/common/contexts/Alert";
+import { ConfigContext } from "@/common/contexts/Config";
+import { NodeContext } from "@/common/contexts/Node";
+import { PreferencesContext } from "@/common/contexts/Preferences";
+import { SpeedtestContext } from "@/common/contexts/Speedtests";
+import { StatusContext } from "@/common/contexts/Status";
+import { TargetsContext } from "@/common/contexts/Targets";
 import { readSource } from "../helpers/source.js";
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
@@ -15,8 +27,8 @@ const code = (file) => read(file).replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/
 /**
  * Four views that kept showing something that was no longer true.
  *
- * Source-scanned: these are components with no render harness, so each regex
- * pins the mechanism that made the view stale rather than its layout.
+ * The source checks pin the mechanisms, not layout. The detail-chart
+ * checks mount the page so a visible marker can prove which payload won.
  */
 
 /**
@@ -199,21 +211,7 @@ describe("the statistics page does not show the previous range's numbers", () =>
         assert.match(statistics, /setLoadError\(null\)/);
     });
 
-    /**
-     * The high-resolution series follows the node the way the page fetch
-     * does. updateStats lists currentNode with a comment saying why; the
-     * detail effect did not, and detailStatistics is never cleared on a node
-     * change - so the previous node's thousand-point series would render
-     * under the new node's heading. Unreachable today only by accident of
-     * layout: switching nodes unmounts this page, and the expanded chart's
-     * backdrop covers the header. The dependency is what guards it on
-     * purpose.
-     */
-    it("re-keys the detail fetch on the node like the page fetch", () => {
-        assert.match(statistics,
-            /}, \[wantsDetail, isDownsampled, detailQuery, currentNode, historyRevision]\);/,
-            "a node switch would leave the previous node's series under the new node's heading");
-    });
+
 });
 
 /**
@@ -283,36 +281,117 @@ describe("the config provider drops an answer for a config it has left", () => {
 });
 
 /**
- * And the series has to follow the range, not only the node. The effect
- * cleared detailStatistics on the way out of the detail branch and nowhere
- * else, so a new range's request left the previous range's thousand-point
- * payload in state until the answer arrived - and for good if it never did.
- * The modal then drew the old range under the new range's heading, with the
- * toolbar saying nothing, because detailLoading was false again. compareStats
- * beside it is keyed and gated; this one is cleared where the request leaves.
+ * Keep a real expanded chart open while changing the inputs it reads. The
+ * downsampling note labels the actual payload drawn in the modal; giving the
+ * summary and detail different counts distinguishes a stale curve from a
+ * loading message that merely says the new request started.
  */
-describe("the high-resolution series and the range", () => {
-    const statistics = code("pages/Statistics/Statistics.jsx");
-    const DEPS = "}, [wantsDetail, isDownsampled, detailQuery, currentNode, historyRevision]);";
-    const effect = statistics.slice(statistics.indexOf("if (!wantsDetail || !isDownsampled) {"),
-        statistics.indexOf(DEPS));
-
-    it("is cleared when a new request is issued, not only when the chart closes", () => {
-        assert.notEqual(effect.length, 0, "re-anchor this lift: the detail effect moved");
-        assert.match(effect, /setDetailStatistics\(null\)/,
-            "a failed detail request leaves the previous range's series drawn under the new range's heading");
+describe("the high-resolution chart follows the request that owns it", () => {
+    const noop = () => {};
+    const EMPTY_TARGETS = {targets: [], selectedTarget: null, pageTargetFor: () => null, selectionFor: () => ({})};
+    const SUMMARY_POINTS = 10;
+    const DETAIL_POINTS = 111;
+    const NEXT_POINTS = 222;
+    const reply = (value) => new Response(JSON.stringify(value));
+    const payload = (points) => ({
+        tests: {total: 1, failed: 0}, time: {}, download: {}, upload: {}, ping: {},
+        labels: [], data: {ping: [], download: [], upload: []}, hourlyAverages: [],
+        downsampled: true, dataPoints: points, rawDataPoints: 500
     });
 
-    /**
-     * Keyed on the query the request carries, not on the object it is built
-     * from. `dateRange` is a fresh object on every unrelated URL change - the
-     * comment on compareKey says so - so keyed on it, the clear above blanked
-     * an open chart back to the downsampled series whenever the comparison
-     * toggled, and re-asked for the same thousand points.
-     */
-    it("re-asks and clears on a changed query, not on a changed object", () => {
-        assert.match(statistics, /const detailQuery = useMemo\(\(\) => \{[\s\S]*?\}, \[dateRange, targetFilter\]\);/,
-            "the query is not memoised by value");
-        assert.notEqual(statistics.indexOf(DEPS), -1, "the effect is still keyed on the dateRange object");
+    const probe = async (t) => {
+        const main = [], details = [];
+        const controls = {};
+        t.after(async () => {
+            cleanup();
+            for (const {finish} of details) finish(reply(payload(SUMMARY_POINTS)));
+            await settle();
+        });
+
+        const log = console.error;
+        t.mock.method(window.HTMLCanvasElement.prototype, "getContext", () => null);
+        t.mock.method(Chart.prototype, "update", noop);
+        t.mock.method(console, "error", (...args) => {
+            if (args[0] !== "Failed to create chart: can't acquire context from the given item") log(...args);
+        });
+        t.mock.method(globalThis, "fetch", (input, {signal} = {}) => {
+            const url = new URL(input, window.location.href);
+            if (!url.pathname.endsWith("/speedtests/statistics/")) return Promise.resolve(reply([]));
+            if (url.searchParams.has("points")) {
+                // Deliberately allow a sent response to resolve after abort.
+                return new Promise(finish => details.push({url, signal, finish}));
+            }
+            main.push(url);
+            return Promise.resolve(reply(payload(SUMMARY_POINTS)));
+        });
+
+        const Driver = () => {
+            const [node, changeNode] = useState(0);
+            [, controls.params] = useSearchParams();
+            controls.node = changeNode;
+            const layers = [
+                [ConfigContext.Provider, [{viewMode: false}, noop]],
+                [NodeContext.Provider, [[], noop, node]],
+                [PreferencesContext.Provider, [{fullChartDetail: true}, noop]],
+                [SpeedtestContext.Provider, {historyRevision: 0, speedtests: [], updateTests: noop}],
+                [StatusContext.Provider, [{}, noop, noop]],
+                [TargetsContext.Provider, EMPTY_TARGETS]
+            ];
+            return layers.reduceRight((inner, [Provider, value]) => h(Provider, {value}, inner),
+                h(AlertProvider, {}, h(Statistics)));
+        };
+
+        const {container} = render(h(MemoryRouter, {initialEntries: ["/?range=7d&compare=1m"]}, h(Driver)));
+        await settle(80);
+        await settle(200);
+        await settle();
+        const download = [...container.querySelectorAll(".chart-container[role=button]")]
+            .find(chart => chart.querySelector(".chart-title")?.textContent.includes("Download"));
+        assert.ok(download);
+        click(download);
+        await settle();
+        assert.equal(details.length, 1);
+        return {main, details,
+            setNode: async (node) => { act(() => controls.node(node)); await settle(); },
+            select: async (query) => { act(() => controls.params(query)); await settle(); },
+            give: async (index, points) => { details[index].finish(reply(payload(points))); await settle(); },
+            note: () => window.document.querySelector('[role="dialog"] .chart-downsample-note')?.textContent ?? ""};
+    };
+
+    it("pulls the detail series from the new node, not the previous one", async (t) => {
+        const page = await probe(t);
+        await page.give(0, DETAIL_POINTS);
+        assert.match(page.note(), /showing 111 of 500/);
+        await page.setNode(8);
+        assert.equal(page.details[0].signal.aborted, true);
+        assert.equal(page.details.length, 2);
+        assert.equal(page.details[1].url.pathname, "/api/nodes/8/speedtests/statistics/");
+        assert.equal(page.main.at(-1).pathname, page.details[1].url.pathname);
+        assert.match(page.note(), /showing 10 of 500/, "pending detail must keep only the summary");
+        await page.give(1, NEXT_POINTS);
+        assert.match(page.note(), /showing 222 of 500/);
+    });
+
+    it("removes the previous range's detail when a new request is issued", async (t) => {
+        const page = await probe(t);
+        await page.give(0, DETAIL_POINTS);
+        assert.match(page.note(), /showing 111 of 500/);
+        await page.select("range=30d&compare=1m");
+        assert.equal(page.details.length, 2);
+        assert.equal(page.details[0].signal.aborted, true);
+        assert.notEqual(page.details[0].url.searchParams.get("from"), page.details[1].url.searchParams.get("from"));
+        assert.match(page.note(), /showing 10 of 500/);
+        await page.give(1, NEXT_POINTS);
+        assert.match(page.note(), /showing 222 of 500/);
+    });
+
+    it("keeps an identical detail request when the comparison parameter changes", async (t) => {
+        const page = await probe(t);
+        await page.select("range=7d&compare=1y");
+        assert.equal(page.main.at(-1).searchParams.get("compare"), "1y");
+        assert.equal(page.details.length, 1);
+        assert.equal(page.details[0].signal.aborted, false);
+        await page.give(0, DETAIL_POINTS);
+        assert.match(page.note(), /showing 111 of 500/);
     });
 });

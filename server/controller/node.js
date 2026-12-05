@@ -6,6 +6,8 @@ import { stripTrailingSlashes } from '../util/helpers.js';
 import { NODE_REFUSAL_HEADER, SERVER_BUSY } from '../util/authOutcome.js';
 import { isBackupExportPath, relayPolicy } from '../util/backupPolicy.js';
 import { appPath } from '../middlewares/basePath.js';
+import { childPath } from '../util/nodePath.js';
+import { STATISTICS_BUSY } from '../util/statisticsBudget.js';
 
 // The child answers this while it already has as many password comparisons
 // running for this caller as it will run at once. Transient by construction.
@@ -41,6 +43,36 @@ const isBusyResponse = (res) => {
     } catch {
         return false;
     }
+};
+
+// All three dashboard statistics reads use this one GET. The path has the
+// parent's BASE_PATH removed and applies the same prefix fold as the relay.
+const STATISTICS_READ_PATH = /^\/api\/speedtests\/statistics\/?(?:\?|$)/i;
+const STATISTICS_BUSY_BODY_BYTES = 1024;
+const IMF_FIXDATE_LENGTH = 29;
+
+const isStatisticsRead = (req) =>
+    req.method === "GET" && STATISTICS_READ_PATH.test(childPath(appPath(req) ?? ""));
+
+const isStatisticsBusyResponse = (response) => {
+    if (response.body.length > STATISTICS_BUSY_BODY_BYTES) return false;
+    const contentType = response.headers["content-type"];
+    if (typeof contentType !== "string" || contentType.split(";")[0].trim().toLowerCase() !== "application/json")
+        return false;
+    try {
+        return JSON.parse(response.body.toString("utf8"))?.code === STATISTICS_BUSY;
+    } catch {
+        return false;
+    }
+};
+
+// Forward only a delay in seconds or a canonical GMT HTTP date, not a child's
+// arbitrary response header. The browser owns the bounded retry policy.
+const statisticsRetryAfter = (header) => {
+    if (typeof header !== "string") return null;
+    const value = header.trim();
+    if (/^\d+$/.test(value)) return value;
+    return value.length === IMF_FIXDATE_LENGTH && new Date(value).toUTCString() === value ? value : null;
 };
 
 const STATUS_TIMEOUT = 8000;
@@ -203,11 +235,18 @@ const safeContentType = (value) => {
 const serverError = (res) => res.status(500).json({message: "Internal server error"});
 
 export const proxyRequest = async (url, req, res) => {
+    const statisticsRead = isStatisticsRead(req);
+    if (statisticsRead && res.destroyed) return;
+
     // The address check happens on every proxied request, not once when the
     // node was added. Validating only at creation left every row written before
     // the guard existed - and every name that has since been repointed - as a
     // standing channel to whatever the server can reach.
     const target = await checkNodeTarget(url);
+
+    // A completed disconnect will not emit close again when the upstream
+    // cancellation listener is installed below.
+    if (statisticsRead && res.destroyed) return;
 
     // A name that does not resolve is the upstream being away, not the address
     // being wrong: the row passed this same check when it was added. Answered
@@ -288,6 +327,17 @@ export const proxyRequest = async (url, req, res) => {
 
             return res.status(SERVICE_UNAVAILABLE)
                 .json({message: "The node is busy. Please try again", type: SERVER_BUSY});
+        }
+
+        // A capacity refusal of this idempotent statistics GET is useful to
+        // the dashboard just like its local equivalent. Keep the identifier
+        // and retry hint, not the remote body or headers. Leave all other
+        // upstream failures, including non-MySpeed 503s, on their old path.
+        if (response.status === SERVICE_UNAVAILABLE && statisticsRead && isStatisticsBusyResponse(response)) {
+            const retryAfter = statisticsRetryAfter(response.headers["retry-after"]);
+            if (retryAfter !== null) res.setHeader("Retry-After", retryAfter);
+            return res.status(SERVICE_UNAVAILABLE)
+                .json({message: "The node's statistics are busy; try again shortly", code: STATISTICS_BUSY});
         }
 
         if (response.status >= 500) return serverError(res);

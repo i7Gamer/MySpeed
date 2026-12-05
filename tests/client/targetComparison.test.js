@@ -1,3 +1,15 @@
+import { act, cleanup, createElement as h, render, settle, window } from "../helpers/renderHarness.js";
+import { Chart } from "chart.js";
+import { useState } from "react";
+import { MemoryRouter, useSearchParams } from "react-router-dom";
+import { Statistics } from "@/pages/Statistics/Statistics";
+import { AlertProvider } from "@/common/contexts/Alert";
+import { ConfigContext } from "@/common/contexts/Config";
+import { NodeContext } from "@/common/contexts/Node";
+import { PreferencesContext } from "@/common/contexts/Preferences";
+import { SpeedtestContext } from "@/common/contexts/Speedtests";
+import { StatusContext } from "@/common/contexts/Status";
+import { TargetsContext } from "@/common/contexts/Targets";
 import { readSource } from "../helpers/source.js";
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
@@ -16,38 +28,78 @@ const cardStyles = read("pages/Statistics/charts/TargetCompareChart/styles.sass"
 const english = JSON.parse(fs.readFileSync(
     path.join(ROOT, "client", "public", "assets", "locales", "en.json"), "utf8"));
 
-/*
- * The compare effect's own text, sliced by its whole opening gate rather than
- * by a prefix of it: `if (targetFilter != null` alone also opens the page's own
- * request two hundred lines above, so a lift anchored there answered for that
- * one instead - and passed, because the page's fetch legitimately holds both of
- * the things this file asserts the compare fetch must not.
- */
-const COMPARE_GATE = "if (targetFilter != null || targets.length < 2 || compareFresh) return;";
-const COMPARE_DEPS = "}, [targetFilter, targets, dateRange, compare, compareKey, compareFresh]);";
+const TARGETS = [{id: 1, name: "Alpha"}, {id: 2, name: "Beta"}, {id: 3, name: "Gamma"}];
+const RANGED = "range=7d&compare=1m";
+const noop = () => {};
+const result = (download = 71, total = 1) => ({
+    tests: {total, failed: 0}, time: {}, download: {avg: download}, upload: {avg: 45}, ping: {avg: 25},
+    labels: [], data: {ping: [], download: [], upload: []}, hourlyAverages: []
+});
+const reply = (body, status = 200) => new Response(JSON.stringify(body), {status});
 
-const compareEffect = () => {
-    const opens = statistics.indexOf(COMPARE_GATE);
-    const closes = statistics.indexOf(COMPARE_DEPS);
+const comparisonPage = async (t, {initialTargets = TARGETS, holdMain = false} = {}) => {
+    const calls = {main: [], batch: []};
+    const provider = {};
+    t.after(async () => {
+        cleanup();
+        for (const {finish} of [...calls.main, ...calls.batch]) finish?.(reply(result()));
+        await settle();
+    });
 
-    assert.notEqual(opens, -1, "the compare effect's gate changed; re-anchor this lift");
-    assert.notEqual(closes, -1,
-        "the compare effect's dependency list changed, so this lift slices to the end of the file "
-        + "and asks its question of the whole page - re-anchor it");
+    const log = console.error;
+    t.mock.method(window.HTMLCanvasElement.prototype, "getContext", () => null);
+    t.mock.method(Chart.prototype, "update", noop);
+    t.mock.method(console, "error", (...args) => {
+        if (args[0] !== "Failed to create chart: can't acquire context from the given item"
+            && args[0] !== "Failed to load the target comparison:") log(...args);
+    });
+    t.mock.method(globalThis, "fetch", (input, {signal} = {}) => {
+        const url = new URL(input, window.location.href);
+        if (!url.pathname.endsWith("/speedtests/statistics/")) return Promise.resolve(reply([]));
+        const request = {url, signal};
+        if (url.searchParams.has("targets")) {
+            calls.batch.push(request);
+            return new Promise(finish => { request.finish = finish; });
+        }
 
-    return statistics.slice(opens, closes);
+        calls.main.push(request);
+        return holdMain ? new Promise(finish => { request.finish = finish; }) : Promise.resolve(reply(result()));
+    });
+
+    const Driver = () => {
+        const [targets, setTargets] = useState(initialTargets);
+        const [node, setNode] = useState(0);
+        const [historyRevision, setHistory] = useState(0);
+        [, provider.params] = useSearchParams();
+        Object.assign(provider, {targets: setTargets, node: setNode, history: setHistory});
+        const layers = [
+            [ConfigContext.Provider, [{viewMode: false}, noop]],
+            [NodeContext.Provider, [[], noop, node]],
+            [PreferencesContext.Provider, [{}, noop]],
+            [SpeedtestContext.Provider, {historyRevision, speedtests: [], updateTests: noop}],
+            [StatusContext.Provider, [{}, noop, noop]],
+            [TargetsContext.Provider, {targets, selectedTarget: null, pageTargetFor: () => null,
+                selectionFor: () => ({})}]
+        ];
+        return layers.reduceRight((inner, [Provider, value]) => h(Provider, {value}, inner),
+            h(AlertProvider, {}, h(Statistics)));
+    };
+
+    const {container} = render(h(MemoryRouter, {initialEntries: [`/?${RANGED}`]}, h(Driver)));
+    await settle(80);
+    await settle(200);
+    await settle();
+    return {calls, container,
+        change: async (key, value) => { act(() => provider[key](value)); await settle(); },
+        fill: async (call, body, status) => { call.finish(reply(body, status)); await settle(); },
+        rows: () => [...container.querySelectorAll(".target-compare-table tbody tr")],
+        unavailable: () => [...container.querySelectorAll(".target-compare-unavailable")]
+            .map(cell => cell.parentElement.querySelector("th").textContent)};
 };
 
 /**
- * The comparison's wiring, held as source: node cannot parse JSX, and the
- * executable half - the summaries, the merged timeline, the series and the
- * colour cycle - has its own executed matrix in targetCompare.test.js.
- *
- * What these pin is the glue. One request rather than N, which is what makes
- * the figures affordable to draw without asking; the two gates in front of it;
- * the separate generation ref; the fresh-key gate in front of every render;
- * and the nearest-mode tooltip that replaced the shared options' index-mode
- * assumptions.
+ * Execute the actual request and render glue where a source pin cannot tell
+ * which scope wins. Pure chart math and the layout retain their own checks.
  */
 describe("the comparison panels on the statistics page", () => {
     /**
@@ -62,74 +114,100 @@ describe("the comparison panels on the statistics page", () => {
             "a single-target instance grew a comparison of one, or a chip no longer hides it");
     });
 
-    /**
-     * One request, not one per target - which is what pays for drawing the
-     * figures without being asked twice.
-     *
-     * The statistics family is rate limited to a fixed window because each
-     * request there costs a full range scan, and asking per target made the
-     * page's cost scale with how many targets an operator keeps: at three, a
-     * reader stepping through the timeframe presets reached the ceiling on
-     * their own, and a 429 there blanks the whole page. That is what forced
-     * the old card to wait for a click before it drew anything.
-     */
-    it("asks once for every target rather than once per target", () => {
-        assert.match(statistics, /query\.set\("targets", targets\.map\(\(\{id}\) => id\)\.join\(","\)\)/,
-            "the comparison stopped batching, so its cost scales with the target count again");
-        assert.doesNotMatch(compareEffect(), /Promise\.allSettled/,
-            "the per-target fan-out is back");
+    it("skips a one-target batch and eagerly compares multiple targets in one request", async (t) => {
+        const page = await comparisonPage(t, {initialTargets: TARGETS.slice(0, 1)});
+        const {calls} = page;
+        assert.equal(calls.main.length, 1, "a single target still needs the main statistics");
+        assert.equal(calls.batch.length, 0, "one target has nothing to compare");
+        const [main] = calls.main;
+        assert.equal(main.url.searchParams.has("target"), false);
+
+        // Updating the configured targets alone makes comparison useful. It
+        // neither needs to reopen the main request nor wait for a chart click.
+        await page.change("targets", TARGETS);
+        assert.deepEqual(calls.main, [main]);
+        assert.equal(calls.batch.length, 1);
+        assert.equal(calls.batch[0].url.searchParams.get("targets"), "1,2,3");
+        assert.equal(calls.batch[0].url.searchParams.has("target"), false);
     });
 
-    it("fetches as soon as there is something to compare, without waiting for a click", () => {
-        assert.match(statistics, new RegExp(COMPARE_GATE.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")),
-            "the fetch grew a gate on the open panel again, so the figures are hidden until asked for");
+    it("replaces stale comparisons without invalidating the page's in-flight aggregation", async (t) => {
+        const page = await comparisonPage(t, {initialTargets: TARGETS.slice(0, 2), holdMain: true});
+        assert.equal(page.calls.main.length, 1);
+        assert.equal(page.calls.batch.length, 1);
+        const [old] = page.calls.batch;
+
+        // The main query is unchanged, while the comparison begins a second
+        // generation after the main request already took its own generation.
+        await page.change("targets", TARGETS);
+        assert.equal(page.calls.main.length, 1);
+        assert.equal(page.calls.main[0].signal.aborted, false);
+        assert.equal(page.calls.batch.length, 2);
+        assert.equal(old.signal.aborted, true);
+        await page.fill(page.calls.batch[1], {byTarget: {1: result(71), 2: result(72), 3: result(73)}});
+        await page.fill(page.calls.main[0], result(40, 147));
+        const total = [...page.container.querySelectorAll(".overview-items .panel-row")]
+            .find(row => row.querySelector(".panel-row-title")?.textContent === "Total tests");
+        assert.equal(total?.querySelector(".panel-row-value")?.textContent, "147",
+            "comparison made the current aggregation stale");
+        assert.match(page.rows()[0].querySelector("td").textContent, /^71(?:\s|$)/);
+
+        // The fixture can still complete the old transport after it was
+        // aborted; no previous-two-target data may paint over the new result.
+        await page.fill(old, {byTarget: {1: result(18), 2: result(19)}});
+        assert.equal(page.rows().length, 3);
+        assert.match(page.rows()[0].querySelector("td").textContent, /^71(?:\s|$)/);
     });
 
-    /**
-     * Its own generation counter. Bumping updateStats' shared ref from here
-     * makes a page request already in flight fail its isCurrent() check and
-     * return before setLoading(false) - a page that spins forever because
-     * somebody changed the range during a slow load.
-     */
-    it("guards staleness with its own generation, never the page's", () => {
-        const effect = compareEffect();
+    it("names a missing target and a failed request as unavailable, not empty or loading", async (t) => {
+        const page = await comparisonPage(t, {initialTargets: TARGETS.slice(0, 2)});
+        await page.fill(page.calls.batch[0], {byTarget: {1: result()}});
+        assert.deepEqual(page.unavailable(), ["Beta"]);
+        assert.match(page.rows()[1].textContent, /Couldn't load/);
 
-        assert.match(effect, /compareGeneration\.current/,
-            "the compare fetch has no stale-response guard at all");
-        assert.doesNotMatch(effect, /requestGeneration/,
-            "the compare fetch bumps the page's own generation - the forever-spinner the review named");
+        await page.change("params", "range=7d&compare=1y");
+        assert.equal(page.calls.batch.length, 2);
+        await page.fill(page.calls.batch[1], {message: "Temporary fixture failure"}, 502);
+        assert.deepEqual(page.unavailable(), ["Alpha", "Beta"]);
+        for (const row of page.rows()) assert.match(row.textContent, /Couldn't load/);
     });
 
-    /**
-     * A target the answer left out is the null the table names "couldn't
-     * load", and so is the whole request failing - said for every target at
-     * once rather than leaving four panels spinning on a promise that already
-     * rejected. The per-target fan-out got this from allSettled; one request
-     * has to state it.
-     */
-    it("names a missing target and a failed request the same way", () => {
-        const effect = compareEffect();
+    it("keys completed comparisons by request values, not new references or display names", async (t) => {
+        const page = await comparisonPage(t, {initialTargets: TARGETS.slice(0, 2)});
+        const answer = async () => page.fill(page.calls.batch.at(-1),
+            {byTarget: {1: result(71), 2: result(72), 3: result(73)}});
+        await answer();
 
-        assert.match(effect, /byTarget\[id] \?\? byTarget\[String\(id\)] \?\? null/,
-            "a target the server left out lands as undefined, which is neither a figure nor a failure");
-        assert.match(effect, /\.catch\(\(error\) => \{/,
-            "a rejected request leaves every panel on its loading line forever");
-    });
+        await page.change("targets", [{...TARGETS[0], name: "Renamed"}, TARGETS[1]]);
+        await page.change("params", RANGED + "&unrelated=1");
+        assert.equal(page.calls.batch.length, 1);
+        assert.match(page.rows()[0].textContent, /Renamed/);
 
-    /**
-     * The key is values, not identities: dateRange is a fresh object on every
-     * unrelated URL change and the targets array is replaced by a cosmetic
-     * reload. The query the request carries, the aimed node and the id list
-     * are what a cached answer must match.
-     */
-    it("keys the cache by the query it actually sent", () => {
-        assert.match(statistics, /\[String\(rangeQuery\(dateRange\)\), String\(currentNode \?\? ""\),\s*targets\.map\(\(\{id}\) => id\)\.join\(","\)/,
-            "the cache key drifted from the request's own values");
-        // The comparison offset too: the rows' deltas are read against it, so
-        // an answer cached under one offset is the wrong answer under the
-        // next - and the control that changes it sits beside these panels.
-        assert.match(statistics, /\.join\("\|"\), \[dateRange, currentNode, targets, compare, historyRevision]\)/,
-            "a compare change beside an open panel serves the previous offset's deltas");
+        await page.change("params", "range=7d&compare=1y");
+        assert.equal(page.calls.batch.length, 2);
+        assert.equal(page.calls.batch.at(-1).url.searchParams.get("compare"), "1y");
+        assert.equal(page.rows().length, 0, "old offset values cannot be drawn for the new key");
+        await answer();
+
+        await page.change("params", "range=30d&compare=1y");
+        assert.equal(page.calls.batch.length, 3);
+        assert.notEqual(page.calls.batch[1].url.searchParams.get("from"), page.calls.batch[2].url.searchParams.get("from"));
+        await answer();
+
+        await page.change("node", 4);
+        assert.equal(page.calls.batch.length, 4);
+        assert.equal(page.calls.batch.at(-1).url.pathname, "/api/nodes/4/speedtests/statistics/");
+        await answer();
+
+        await page.change("targets", [TARGETS[1], TARGETS[2]]);
+        assert.equal(page.calls.batch.length, 5);
+        assert.equal(page.calls.batch.at(-1).url.searchParams.get("targets"), "2,3");
+        await answer();
+
+        await page.change("history", 1);
+        assert.equal(page.calls.batch.length, 6);
+        assert.equal(page.calls.batch.at(-1).url.href, page.calls.batch.at(-2).url.href);
+        await answer();
     });
 
     /**
@@ -431,11 +509,26 @@ describe("the panels' strings", () => {
  * of every target.
  */
 describe("the comparison table's deltas", () => {
-    it("asks for the previous window, gated the way the page gates its own", () => {
-        assert.match(compareEffect(), /applyCompare\(query, dateRange, compare\);/,
-            "the request stopped asking for the window its deltas are read against - "
-            + "and it asks through the page's own applier, so the two cannot compare "
-            + "against different windows");
+    it("asks for the same comparison window as the page, and neither does so for all time", async (t) => {
+        const page = await comparisonPage(t);
+        const [main] = page.calls.main;
+        const [batch] = page.calls.batch;
+        const bounds = call => ["from", "to", "compare"].map(key => call.url.searchParams.get(key));
+        assert.deepEqual(bounds(batch), bounds(main));
+        assert.ok(bounds(main).every(Boolean));
+        assert.equal(main.url.searchParams.get("compare"), "1m");
+        await page.fill(batch, {byTarget: {1: result(), 2: result(), 3: result()}});
+        await page.change("params", "range=all&compare=1m");
+        assert.equal(page.calls.main.length, 2);
+        assert.equal(page.calls.batch.length, 2);
+        const allTime = [page.calls.main[1], page.calls.batch[1]];
+        // The all-time sentinel takes precedence over compatibility dates,
+        // but it has no preceding window either caller should request.
+        assert.deepEqual(bounds(allTime[0]), bounds(allTime[1]));
+        for (const call of allTime) {
+            assert.equal(call.url.searchParams.get("range"), "all");
+            assert.equal(call.url.searchParams.has("compare"), false);
+        }
     });
 
     it("annotates every figure, each in its own direction", () => {

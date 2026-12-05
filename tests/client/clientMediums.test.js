@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { readSource, tagHolding, withoutJsComments } from "../helpers/source.js";
+import { blockEnd, readSource, tagHolding, withoutJsComments } from "../helpers/source.js";
 
 /**
  * The schedule offset switch, which a pointer could set and a keyboard could
@@ -59,75 +59,112 @@ describe("the schedule offset switch", () => {
  * its own answer now; a same-scope refresh does not wait for the other.
  */
 describe("loading the statistics page", () => {
-    // Without the comments, the way the sibling suites read a source: the
-    // paragraph above this loader names Promise.all as the thing it stopped
-    // doing, and every window measured below would otherwise be counting prose.
+    // Execute the actual plain-JS callback with controlled transport and
+    // setters. An early/late answer or thrown setter cannot be proved from
+    // names of helpers, dependency arrays, or nested .catch() calls.
     const page = withoutJsComments(readSource("client/src/pages/Statistics/Statistics.jsx"));
-
-    // The loader itself, cut out so nothing here can be satisfied by the detail
-    // fetch or the comparison effect below it - both of which are also a
-    // jsonRequest with a .then and a .catch.
     const start = page.indexOf("const updateStats = useCallback(");
-    const end = page.indexOf("}, [dateRange, currentNode, targetFilter, compare, historyRevision, scopeKey]);");
-    assert.ok(start !== -1 && end > start, "re-anchor this lift: updateStats or its dependency list moved");
-    const load = page.slice(start, end);
+    assert.notEqual(start, -1, "statistics page loader is absent");
+    const opening = page.indexOf("{", page.indexOf("=>", start));
+    const load = page.slice(opening, blockEnd(page, opening) + 1);
+    const SUMMARY = {tests: {total: 7}};
+    const RECENT = [{id: 23}];
+    const SCOPE = "fixture-scope";
 
-    // Each request's own chain, cut at the one that follows it.
-    const statistics = load.slice(load.indexOf("jsonRequest(`/speedtests/statistics/"),
-        load.indexOf("jsonRequest(`/speedtests?limit="));
-    const recent = load.slice(load.indexOf("jsonRequest(`/speedtests?limit="));
+    const harness = ({throws} = {}) => {
+        const summary = Promise.withResolvers();
+        const recent = Promise.withResolvers();
+        const state = {summary: null, recent: null, error: null, loading: false};
+        const displayError = new Error("fixture render setter failed");
+        const calls = [];
+        const fixture = {
+            rangeQuery: () => new URLSearchParams(),
+            dateRange: null, compare: "previous", applyCompare: () => {},
+            targetFilter: null, currentNode: 0, scopeKey: SCOPE,
+            statsController: {current: null}, requestGeneration: {current: 0},
+            startTransition: (run) => run(),
+            setLoading: (value) => { state.loading = value; },
+            setLoadError: (error) => { state.error = error; },
+            setStatistics: (value) => {
+                if (throws === "summary") throw displayError;
+                state.summary = value;
+            },
+            setRecentResult: (value) => {
+                if (throws === "recent" && value.tests.length) throw displayError;
+                state.recent = value;
+            },
+            statisticsRequest: () => { calls.push("summary"); return summary.promise; },
+            jsonRequest: () => { calls.push("recent"); return recent.promise; },
+            console: {error: () => {}}, RECENT_TESTS: 10
+        };
+        new Function(...Object.keys(fixture), load)(...Object.values(fixture));
+        assert.deepEqual(calls, ["summary", "recent"]);
+        return {summary, recent, state, displayError};
+    };
+    const flush = () => new Promise((resolve) => setImmediate(resolve));
 
-    it("does not hold either answer for the other", () => {
-        assert.doesNotMatch(load, /Promise\.all/,
-            "the two answers are still applied together, so the quicker read waits on the slower one");
-
-        for (const chain of [statistics, recent])
-            assert.match(chain, /\)\s*\.then\(/,
-                "a request no longer applies its own answer");
+    it("does not hold either answer for the other", async () => {
+        for (const first of ["summary", "recent"]) {
+            const pending = harness();
+            const second = first === "summary" ? "recent" : "summary";
+            pending[first].resolve(first === "summary" ? SUMMARY : RECENT);
+            await flush();
+            assert.ok(pending.state[first], `${first} still waits for ${second}`);
+            assert.equal(pending.state[second], null);
+            pending[second].resolve(second === "summary" ? SUMMARY : RECENT);
+            await flush();
+            assert.ok(pending.state[second]);
+        }
     });
 
-    // The card the second read feeds is the whole point of splitting them: it
-    // is drawn from the independent recent result after the scope matches.
-    it("applies recent results independently of the aggregation", () => {
-        assert.match(recent, /setRecentResult\(/, "the recent tests are fetched and never applied");
-        assert.doesNotMatch(statistics, /setRecentResult\(/,
-            "the recent tests are still applied from the aggregation's answer");
+    it("applies recent results independently of the aggregation", async () => {
+        const {summary, recent, state} = harness();
+        recent.resolve(RECENT);
+        await flush();
+        assert.deepEqual(state.recent, {scopeKey: SCOPE, tests: RECENT});
+        assert.equal(state.summary, null);
+        summary.resolve(SUMMARY);
+        await flush();
+        assert.deepEqual(state.recent, {scopeKey: SCOPE, tests: RECENT});
     });
 
-    // The rejected branch itself, not the name of the setter: updateStats opens
-    // with setLoadError(null) to clear the last attempt, so a bare
-    // /setLoadError\(/ matched that reset and passed with this whole branch
-    // deleted - the one path that can still tell the visitor anything.
-    it("still blanks the page when the statistics themselves fail", () => {
-        assert.match(statistics, /\.catch\([\s\S]{0,400}setLoadError\(error\)/,
-            "a statistics failure no longer reports anything at all");
+    it("still reports a failed aggregation even when the recent tests succeeded", async () => {
+        const {summary, recent, state} = harness();
+        const failure = new Error("fixture aggregation failed");
+        recent.resolve(RECENT);
+        summary.reject(failure);
+        await flush();
+        assert.equal(state.error, failure);
+        assert.equal(state.loading, false);
+        assert.equal(state.summary, null);
+        assert.deepEqual(state.recent, {scopeKey: SCOPE, tests: RECENT});
     });
 
-    /**
-     * And a throw inside a handler still reaches the same place.
-     *
-     * A request that rejects and a handler that throws land in the same .catch
-     * now, which is what one per chain buys. Without it a throw is terminal:
-     * setLoading(false) never runs, so the page spins for ever with nothing on
-     * it and nothing logged.
-     */
-    it("still catches a throw from its own handler", () => {
-        for (const chain of [statistics, recent])
-            assert.match(chain, /\.catch\(/,
-                "anything this handler throws is an unhandled rejection and the page spins for ever");
-
-        for (const chain of [statistics, recent])
-            assert.equal(chain.match(/if \(!isCurrent\(\)\) return;/g)?.length, 2,
-                "an abandoned range's answer can still write to the page from one of these two paths");
+    it("still catches a throw from either result's own handler", async () => {
+        const aggregate = harness({throws: "summary"});
+        aggregate.summary.resolve(SUMMARY);
+        aggregate.recent.resolve(RECENT);
+        const latest = harness({throws: "recent"});
+        latest.summary.resolve(SUMMARY);
+        latest.recent.resolve(RECENT);
+        await flush();
+        assert.equal(aggregate.state.error, aggregate.displayError);
+        assert.equal(aggregate.state.loading, false);
+        assert.deepEqual(aggregate.state.recent, {scopeKey: SCOPE, tests: RECENT});
+        assert.equal(latest.state.error, null);
+        assert.deepEqual(latest.state.recent, {scopeKey: SCOPE, tests: []});
+        assert.deepEqual(latest.state.summary.tests, SUMMARY.tests);
     });
 
-    // The recent tests feed the latest-test card and the deltas beside it.
-    // Their absence is a card that cannot draw, not a page that cannot load.
-    it("keeps the page when only the recent tests fail", () => {
-        assert.doesNotMatch(recent, /setLoadError\(/,
-            "a failed recent-tests fetch still blanks the page");
-        assert.match(recent, /\.catch\([\s\S]{0,300}setRecentResult\(\{scopeKey, tests: \[\]\}\)/,
-            "a failed recent-tests fetch leaves the previous range's test in the card");
+    it("keeps the page when only the recent tests fail", async () => {
+        const {summary, recent, state} = harness();
+        summary.resolve(SUMMARY);
+        recent.reject(new Error("fixture recent request failed"));
+        await flush();
+        assert.equal(state.error, null);
+        assert.equal(state.loading, false);
+        assert.deepEqual(state.summary.tests, SUMMARY.tests);
+        assert.deepEqual(state.recent, {scopeKey: SCOPE, tests: []});
     });
 });
 

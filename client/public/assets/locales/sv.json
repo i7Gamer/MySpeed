@@ -382,6 +382,10 @@
     "interface_unusable": "Det valda nätverksgränssnittet har ingen användbar adress, så testet kördes inte."
   },
   "statistics": {
+    "request_errors": {
+      "range_too_large": "Det här urvalet är för stort. Välj en kortare period eller bara ett mål.",
+      "busy": "Statistiken är upptagen. Försök igen om en stund."
+    },
     "average": "Genomsnitt",
     "compare": {
       "note": "Förändringar jämfört med {{from}} – {{to}}",

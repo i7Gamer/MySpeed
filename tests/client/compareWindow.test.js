@@ -1,9 +1,10 @@
 import { afterEach, describe, it } from "node:test";
 import assert from "node:assert/strict";
+import { Chart } from "chart.js";
 import { MemoryRouter, useSearchParams } from "react-router-dom";
 import { escapeRegExp, readSource, withoutJsComments } from "../helpers/source.js";
 import { compile, rules } from "../helpers/sass.mjs";
-import { act, cleanup, createElement, render, settle } from "../helpers/renderHarness.js";
+import { act, cleanup, click, createElement, render, settle, window } from "../helpers/renderHarness.js";
 import {
     COMPARE_CHOICES, DEFAULT_COMPARE, compareToParams, parseCompareParams, rangeKey
 } from "@/common/utils/TimeframeUtil.js";
@@ -143,22 +144,6 @@ describe("the statistics page and its comparison choice", () => {
             "the applier stopped refusing a rangeless request - nothing precedes all time");
         assert.equal((statistics.match(/applyCompare\(query, dateRange, compare\)/g) ?? []).length, 2,
             "the page and the card no longer read the choice through one applier");
-    });
-
-    /**
-     * The high-resolution series is fetched to draw more points, and a
-     * comparison there would be a second table scan for a payload nothing
-     * reads.
-     */
-    it("never compares the detail series", () => {
-        const detailEnd = statistics.indexOf("}, [wantsDetail, isDownsampled, detailQuery, currentNode, historyRevision]);");
-        assert.notEqual(detailEnd, -1, "the detail effect moved; re-anchor this lift");
-        const detail = statistics.slice(statistics.indexOf('query.set("points"'),
-            detailEnd);
-
-        assert.notEqual(detail.length, 0, "the detail effect moved; re-anchor this lift");
-        assert.doesNotMatch(detail, /applyCompare|compare/,
-            "the detail fetch buys a comparison nothing on screen reads");
     });
 
     it("draws the row for any bounded range", () => {
@@ -374,12 +359,12 @@ const Driver = () => {
 const nest = (child, ...layers) =>
     layers.reduceRight((inner, [Provider, value]) => createElement(Provider, {value}, inner), child);
 
-const mount = (entry, targets = []) => render(createElement(MemoryRouter, {initialEntries: [entry]},
+const mount = (entry, targets = [], preferences = {}) => render(createElement(MemoryRouter, {initialEntries: [entry]},
     nest(createElement(AlertProvider, null,
         createElement("div", null, createElement(Driver), createElement(Statistics))),
     [ConfigContext.Provider, [{viewMode: false, previewMode: false}, noop, noop]],
     [NodeContext.Provider, [[], noop, 0, noop, () => undefined]],
-    [PreferencesContext.Provider, [{}, noop]],
+    [PreferencesContext.Provider, [preferences, noop]],
     [StatusContext.Provider, [{paused: false, running: false}, noop, noop]],
     [ToastNotificationContext.Provider, noop],
     [SpeedtestContext.Provider, {speedtests: [], updateTests: noop}],
@@ -392,6 +377,46 @@ const reachTheFirstRequest = async () => {
     await settle(SECOND_STAGE_MS);
     await settle();
 };
+
+describe("the expanded detail chart's actual request", () => {
+    afterEach(cleanup);
+
+    it("never asks for a comparison of the high-resolution series", async (t) => {
+        const asked = [];
+        const summary = {
+            tests: {total: 1, failed: 0}, time: {}, download: {}, upload: {}, ping: {},
+            labels: [], data: {download: [], upload: [], ping: []}, hourlyAverages: [], downsampled: true
+        };
+        const originalError = console.error;
+        t.mock.method(window.HTMLCanvasElement.prototype, "getContext", () => null);
+        t.mock.method(Chart.prototype, "update", noop);
+        t.mock.method(console, "error", (...args) => {
+            if (args[0] !== "Failed to create chart: can't acquire context from the given item") originalError(...args);
+        });
+        t.mock.method(globalThis, "fetch", async (url) => {
+            const {pathname, searchParams} = new URL(url, window.location.href);
+            if (!pathname.endsWith("/speedtests/statistics/")) return json([]);
+            asked.push(searchParams);
+            return json(summary);
+        });
+        const {container} = mount("/?range=7d&compare=1y", [], {fullChartDetail: true});
+        await reachTheFirstRequest();
+        const download = [...container.querySelectorAll(".chart-container[role=button]")]
+            .find(chart => chart.querySelector(".chart-title")?.textContent.includes("Download"));
+        assert.ok(download, "the actual chart must be openable");
+        click(download);
+        await settle();
+
+        assert.equal(asked.length, 2);
+        const [main, detail] = asked;
+        assert.equal(main.get("compare"), "1y");
+        assert.equal(main.has("points"), false);
+        assert.ok(Number(detail.get("points")) > 0);
+        assert.equal(detail.has("compare"), false);
+        assert.deepEqual([detail.get("from"), detail.get("to")], [main.get("from"), main.get("to")]);
+        assert.ok(main.get("from") && main.get("to"));
+    });
+});
 
 /**
  * And the same sentence, driven rather than read.

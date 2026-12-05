@@ -50,19 +50,33 @@ export const getApiRoot = (node) => isLocalNode(node)
  * The bound guards the time to the response headers only. It is cleared once
  * fetch resolves, so reading a large export body afterwards is not raced.
  */
-const timedFetch = async (url, init = {}, {reportsExpiry = true} = {}) => {
+const timedFetch = async (url, init = {}, {reportsExpiry = true, signal, consume} = {}) => {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT);
 
-    let response;
+    const fallback = signal && typeof AbortSignal.any !== "function";
+    const relayAbort = () => controller.abort(signal.reason);
     try {
-        response = await fetch(url, {...init, signal: controller.signal});
-    } finally {
-        clearTimeout(timeout);
-    }
+        let response;
+        try {
+            if (fallback) {
+                if (signal.aborted) relayAbort();
+                else signal.addEventListener("abort", relayAbort, {once: true});
+            }
+            const combined = signal && !fallback ? AbortSignal.any([signal, controller.signal]) : controller.signal;
+            response = await fetch(url, {...init, signal: combined});
+        } finally {
+            // The existing timeout is only for headers, not body consumption.
+            clearTimeout(timeout);
+        }
 
-    if (reportsExpiry) noticeExpiry(response);
-    return response;
+        if (reportsExpiry) noticeExpiry(response);
+        // Retain the fallback relay while an opted-in reader consumes the
+        // body, but not for ordinary callers that receive a raw Response.
+        return consume ? await consume(response) : response;
+    } finally {
+        if (fallback) signal.removeEventListener("abort", relayAbort);
+    }
 }
 
 /**
@@ -203,11 +217,15 @@ export const filenameFromDisposition = (disposition) => {
     return name || null;
 }
 
-// Run a GET request and get the json of the response
-export const jsonRequest = async (path, headers = {}) => {
-    const response = await request(path, "GET", null, headers);
-    await assertOk(response, path);
-    return await response.json();
+// Run a GET request and get the json of the response. Explicitly cancellable
+// callers (the statistics page's recent tests) keep their signal through JSON.
+export const jsonRequest = async (path, headers = {}, options) => {
+    const consume = async (response) => {
+        await assertOk(response, path);
+        return response.json();
+    };
+    if (options?.signal) return request(path, "GET", null, headers, {...options, consume});
+    return consume(await request(path, "GET", null, headers, options));
 }
 
 // Run a POST request and post some values

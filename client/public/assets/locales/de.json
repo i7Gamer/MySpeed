@@ -382,6 +382,10 @@
     "interface_unusable": "Die eingestellte Netzwerkschnittstelle hat keine nutzbare Adresse, daher lief der Test nicht."
   },
   "statistics": {
+    "request_errors": {
+      "range_too_large": "Diese Auswahl ist zu groß. Wähle einen kürzeren Zeitraum oder ein einzelnes Testziel.",
+      "busy": "Die Statistik ist gerade ausgelastet. Versuche es gleich noch einmal."
+    },
     "average": "Durchschnitt",
     "compare": {
       "note": "Veränderung gegenüber {{from}} – {{to}}",

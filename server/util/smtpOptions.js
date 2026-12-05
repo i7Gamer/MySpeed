@@ -1,6 +1,6 @@
 import {bareHost} from "./helpers.js";
 import {OUTBOUND_TIMEOUT} from "./integrationActivity.js";
-import {smtpSocket} from "./smtpSocket.js";
+import {createSmtpSocket, smtpSocket} from "./smtpSocket.js";
 
 /**
  * Whether the operator said their relay may be spoken to in the clear.
@@ -19,7 +19,7 @@ const allowsPlaintext = () => process.env.SMTP_ALLOW_PLAINTEXT === "true";
 
 // Kept in a leaf so native/compiled transport fixtures exercise the production
 // options without loading notification templates or generated client assets.
-export const transportOptions = ({host, port, secure, username, password}) => ({
+export const transportOptions = ({host, port, secure, username, password}, signal) => ({
     host: bareHost(host),
     port: Number(port),
     secure: secure === true,
@@ -29,7 +29,9 @@ export const transportOptions = ({host, port, secure, username, password}) => ({
     allowInternalNetworkInterfaces: true,
     // A connected socket prevents the mailer's eager DNS resolution from
     // bypassing our filter. Nodemailer still handles STARTTLS on this socket.
-    getSocket: smtpSocket,
+    // Nodemailer handles cancellation after handoff; the custom lookup/dial
+    // hook must cooperate itself before that point.
+    getSocket: signal ? createSmtpSocket({signal}) : smtpSocket,
     connectionTimeout: OUTBOUND_TIMEOUT,
     greetingTimeout: OUTBOUND_TIMEOUT,
     socketTimeout: OUTBOUND_TIMEOUT,

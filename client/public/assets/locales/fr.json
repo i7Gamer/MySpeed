@@ -388,6 +388,10 @@
     "interface_unusable": "L'interface réseau configurée n'a pas d'adresse utilisable, le test n'a donc pas été exécuté."
   },
   "statistics": {
+    "request_errors": {
+      "range_too_large": "Cette sélection est trop grande. Choisissez une période plus courte ou une seule cible.",
+      "busy": "Les statistiques sont occupées. Réessayez dans un instant."
+    },
     "average": "Moyenne",
     "compare": {
       "note": "Évolution par rapport à {{from}} – {{to}}",

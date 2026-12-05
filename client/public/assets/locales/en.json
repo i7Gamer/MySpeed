@@ -382,6 +382,10 @@
     "interface_unusable": "The configured network interface has no usable address, so the test did not run."
   },
   "statistics": {
+    "request_errors": {
+      "range_too_large": "This selection is too large. Choose a shorter period or a single target.",
+      "busy": "Statistics are busy. Try again shortly."
+    },
     "average": "Average",
     "compare": {
       "note": "Changes compared with {{from}} – {{to}}",

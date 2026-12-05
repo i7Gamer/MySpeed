@@ -412,6 +412,10 @@
     "interface_unusable": "Skonfigurowany interfejs sieciowy nie ma użytecznego adresu, więc test się nie wykonał."
   },
   "statistics": {
+    "request_errors": {
+      "range_too_large": "Ten wybór jest zbyt duży. Wybierz krótszy okres lub tylko jeden cel.",
+      "busy": "Statystyki są chwilowo zajęte. Spróbuj ponownie za chwilę."
+    },
     "average": "Średnia",
     "compare": {
       "note": "Zmiany w porównaniu z {{from}} – {{to}}",
