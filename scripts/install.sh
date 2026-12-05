@@ -19,10 +19,12 @@ ROOT_USER="root"
 # verified. Named once so the parser, the help text and the refusals agree.
 ALLOW_UNVERIFIED_FLAG="--allow-unverified"
 ALLOW_UNVERIFIED=false
+BINARY_SHA256=""
 
 usage() {
-  echo -e "$NORMAL Usage: install.sh [-d /path/to/installation] [$ALLOW_UNVERIFIED_FLAG]"
+  echo -e "$NORMAL Usage: install.sh [-d /path/to/installation] [--binary-sha256 HEX | $ALLOW_UNVERIFIED_FLAG]"
   echo -e "$NORMAL   -d          installation directory (default: /opt/myspeed)"
+  echo -e "$NORMAL   --binary-sha256 HEX  also require this independently obtained SHA-256 of the selected binary."
   echo -e "$NORMAL   $ALLOW_UNVERIFIED_FLAG  install even when the download cannot be checked against"
   echo -e "$NORMAL                    a SHA256SUMS (a release without one, or a host without a sha256 tool)."
   echo -e "$NORMAL                    A checksum that does not match is still refused."
@@ -50,6 +52,14 @@ while [ $# -gt 0 ]; do
         exit 1
       fi
       ;;
+    --binary-sha256)
+      if ! [[ ${2:-} =~ ^[0-9A-Fa-f]{64}$ ]] || [ -n "$BINARY_SHA256" ]; then
+        echo -e "$RED✗ Installation Error:$NORMAL --binary-sha256 needs one 64-digit hex digest."
+        exit 1
+      fi
+      BINARY_SHA256="${2,,}"
+      shift
+      ;;
     "$ALLOW_UNVERIFIED_FLAG")
       ALLOW_UNVERIFIED=true
       ;;
@@ -72,6 +82,11 @@ while [ $# -gt 0 ]; do
   esac
   shift
 done
+
+if [ -n "$BINARY_SHA256" ] && [ "$ALLOW_UNVERIFIED" = true ]; then
+    echo -e "$RED✗ Installation Error:$NORMAL --binary-sha256 cannot be combined with $ALLOW_UNVERIFIED_FLAG."
+    exit 1
+fi
 
 # An empty -d is not a relative path, and must not be made into one. Called as
 # `install.sh -d "$MYSPEED_DIR"` with the variable unset, this used to fail safe
@@ -481,15 +496,57 @@ fi
 # is there for. An old release that predates SHA256SUMS, or a minimal host, is a
 # real case, so the operator can say so with $ALLOW_UNVERIFIED_FLAG; that excuses
 # only "could not be checked", never a list that omits the binary or a mismatch.
+# Keep missing tooling distinct from a tool that ran and failed. Only the
+# former may use the explicitly requested legacy opt-out.
+HASH_TOOL_MISSING_STATUS=2
+BINARY_PIN_MISMATCH_STATUS=3
+
 sha256_of() {
+    local output hash
+    # Capture the hasher's exit status before parsing stdout. Feeding the file
+    # on stdin also prevents the filename from changing the output format.
     if command -v sha256sum &> /dev/null; then
-        sha256sum "$1" | cut -d ' ' -f 1
+        output=$(sha256sum < "$1") || return 1
+        hash="${output%%[[:space:]]*}"
     elif command -v shasum &> /dev/null; then
-        shasum -a 256 "$1" | cut -d ' ' -f 1
+        output=$(shasum -a 256 < "$1") || return 1
+        hash="${output%%[[:space:]]*}"
     elif command -v openssl &> /dev/null; then
-        openssl dgst -sha256 "$1" | awk '{print $NF}'
+        output=$(openssl dgst -sha256 < "$1") || return 1
+        hash="${output##*[[:space:]]}"
+    else
+        return "$HASH_TOOL_MISSING_STATUS"
     fi
+    [[ $hash =~ ^[0-9A-Fa-f]{64}$ ]] || return 1
+    printf '%s\n' "${hash,,}"
 }
+
+# This optional digest comes from the operator, not the release being fetched.
+# Keep the failure reasons distinct for diagnostics; none may bypass the pin.
+matches_binary_pin() {
+    local actual
+    actual=$(sha256_of "$1") || return "$?"
+    [ -n "$actual" ] && [ "$actual" = "$2" ] || return "$BINARY_PIN_MISMATCH_STATUS"
+}
+
+if [ -n "$BINARY_SHA256" ]; then
+    PIN_STATUS=0
+    matches_binary_pin "$DOWNLOAD_TMP" "$BINARY_SHA256" || PIN_STATUS=$?
+    if [ "$PIN_STATUS" -ne 0 ]; then
+        rm -f "$DOWNLOAD_TMP"
+        case "$PIN_STATUS" in
+            "$HASH_TOOL_MISSING_STATUS")
+                echo -e "$RED✗ No supported SHA-256 utility found (looked for sha256sum, shasum and openssl)." >&2
+                echo -e "$NORMALℹ Install one of them before using --binary-sha256." >&2 ;;
+            "$BINARY_PIN_MISMATCH_STATUS")
+                echo -e "$RED✗ The downloaded binary does not match the supplied --binary-sha256 digest." >&2
+                echo -e "$NORMALℹ The latest release may have changed. Check the release and obtain an independently verified digest for the selected binary before retrying." >&2 ;;
+            *)
+                echo -e "$RED✗ SHA-256 tool failed to produce a valid digest for --binary-sha256." >&2 ;;
+        esac
+        exit 1
+    fi
+fi
 
 CHECKSUM_URL=$(release_asset_url "SHA256SUMS")
 
@@ -504,14 +561,15 @@ if [ -z "$CHECKSUM_URL" ]; then
     echo -e "$YELLOW⚠ Warning:$NORMAL this release publishes no SHA256SUMS, so the download could not be verified."
 else
     EXPECTED=$(curl -sf --max-time 15 -L "$CHECKSUM_URL" | grep -E "[[:space:]]${BINARY_NAME}$" | head -1 | cut -d ' ' -f 1)
-    ACTUAL=$(sha256_of "$DOWNLOAD_TMP")
+    HASH_STATUS=0
+    ACTUAL=$(sha256_of "$DOWNLOAD_TMP") || HASH_STATUS=$?
 
     if [ -z "$EXPECTED" ]; then
         rm -f "$DOWNLOAD_TMP"
         echo -e "$RED✗ The release's checksum list does not cover $BINARY_NAME."
         echo -e "$NORMALℹ Any existing installation has been left untouched."
         exit 1
-    elif [ -z "$ACTUAL" ]; then
+    elif [ "$HASH_STATUS" -eq "$HASH_TOOL_MISSING_STATUS" ]; then
         if [ "$ALLOW_UNVERIFIED" != true ]; then
             rm -f "$DOWNLOAD_TMP"
             echo -e "$RED✗ No sha256 tool on this host (looked for sha256sum, shasum and openssl), so the download cannot be verified."
@@ -520,6 +578,10 @@ else
             exit 1
         fi
         echo -e "$YELLOW⚠ Warning:$NORMAL no sha256 tool on this host, so the download could not be verified."
+    elif [ "$HASH_STATUS" -ne 0 ]; then
+        rm -f "$DOWNLOAD_TMP"
+        echo -e "$RED✗ SHA-256 tool failed to produce a valid digest.$NORMAL" >&2
+        exit 1
     elif [ "$EXPECTED" != "$ACTUAL" ]; then
         rm -f "$DOWNLOAD_TMP"
         echo -e "$RED✗ The download does not match the checksum this release published."

@@ -574,6 +574,14 @@ describe('trusted artifact-only promotion', () => {
         assert.doesNotMatch(body, /1\.4\.2/);
     });
 
+    it('describes the installer chooser as informational and requires Docker to be installed first', async () => {
+        const body = await executeReleaseNotes(notesManifest(GATED_SCOPE), GATED_VERSION);
+        const chooser = 'https://github.com/i7Gamer/MySpeed/releases/download/v' + GATED_VERSION + '/chooser.sh';
+        assert.ok(body.includes('[Installation chooser (instructions only)](' + chooser + ')'));
+        assert.match(body, /The chooser only shows instructions\. Install Docker Engine and the Compose plugin before running the Docker setup\./);
+        assert.doesNotMatch(body, /\[Installer chooser\]/);
+    });
+
     it('describes the verified CPU floor only for a gated release, naming its scope and guest model', async () => {
         const body = await executeReleaseNotes(notesManifest(GATED_SCOPE), GATED_VERSION);
         assert.match(body, /owner-approved-reduced-cpu-floor-gated qualification scope/);

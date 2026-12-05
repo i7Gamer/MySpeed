@@ -77,3 +77,14 @@ it("installer accepts --allow-unverified, alone and with -d, and documents it", 
     const help = parse(t, ["--help"]);
     assert.match(help.output, /--allow-unverified/);
 });
+
+it("installer accepts a separately supplied SHA-256 pin and rejects ambiguous pins before any download", {skip: noBash}, t => {
+    const pin = "AB".repeat(32);
+    assert.equal(parse(t, ["--binary-sha256", pin]).status, 0);
+    for (const args of [["--binary-sha256"], ["--binary-sha256", ""], ["--binary-sha256", "bad"],
+        ["--binary-sha256", pin, "--binary-sha256", pin], ["--binary-sha256", pin, "--allow-unverified"]]) {
+        const result = parse(t, args);
+        assert.equal(result.status, 1, result.output);
+        assert.doesNotMatch(result.output, /PARSED=/);
+    }
+});

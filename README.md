@@ -51,17 +51,63 @@ In Bun 1.4.4-based builds, the x64 aliases target Nehalem/SSE4.2 and dispatch AV
 the names are retained for download and installer compatibility. The install script
 still selects the baseline-name alias when `/proc/cpuinfo` has no `avx2` flag.
 
+For a system service, download `install.sh` from the latest MySpeed GitHub release
+into a private directory **without root**:
+
 ```bash
-curl -sSL -o /tmp/myspeed-install.sh \
-  https://github.com/i7Gamer/MySpeed/releases/latest/download/install.sh
-sudo bash /tmp/myspeed-install.sh
+installer_dir=$(mktemp -d) &&
+  cd "$installer_dir" &&
+  curl -fsSL -o install.sh.download https://github.com/i7Gamer/MySpeed/releases/latest/download/install.sh &&
+  mv install.sh.download install.sh
 ```
 
-The installer verifies the download against the release's `SHA256SUMS` before it
-installs anything, and stops if it cannot: a release without that list, or a host
-with none of `sha256sum`, `shasum` and `openssl`, is refused unless you pass
-`--allow-unverified`. If you would rather be asked which of the two installations to
-run, `chooser.sh` at the same address puts the question first.
+After the download succeeds, review the saved script. If you trust the GitHub
+release, run the standard installer from that directory:
+
+```bash
+sudo bash ./install.sh
+```
+
+The installer checks the selected binary against the release's `SHA256SUMS`.
+Checksums from the same release detect corruption but do not independently
+establish the publisher's identity.
+
+**Optional: verify the script and binary independently.** If you have
+independently authenticated SHA-256 digests for the exact downloaded script
+and the release binary for your CPU, use the following instead of the standard
+`sudo` command above. You can also compute the script digest from the exact
+file in a source revision you have already authenticated. This option requires
+an installer that supports `--binary-sha256`. Set `INSTALLER_SHA256` and
+`BINARY_SHA256` to the trusted values, then run this in the same directory:
+
+```bash
+if [[ ${INSTALLER_SHA256:-} =~ ^[0-9A-Fa-f]{64}$ &&
+      ${BINARY_SHA256:-} =~ ^[0-9A-Fa-f]{64}$ ]]; then
+  printf '%s  install.sh\n' "${INSTALLER_SHA256,,}" | sha256sum --check --strict - &&
+    sudo bash ./install.sh --binary-sha256 "$BINARY_SHA256"
+else
+  printf '%s\n' 'Set both independently trusted SHA-256 digests (64 hex digits each).' >&2
+  false
+fi
+```
+
+The installer looks up the latest release again when it runs. If the digest
+doesn't match, check whether the release changed and obtain an independently
+trusted digest for the binary it selects. The pin is checked before the
+binary is made executable or installed, but the installer can prepare the
+installation directory and use `apt-get` beforehand. The `SHA256SUMS` check
+still applies. `--allow-unverified` is not a substitute for independent verification.
+
+If you require independent verification but can't authenticate both files,
+don't elevate the downloaded script. Instead use a source revision you have
+independently authenticated. In that checkout, run `bun install --frozen-lockfile` in the root
+and `client/` as a regular user, then build and run from source using the steps
+below. Or, on Linux x86-64, run `bun run build:binary:baseline` and use the
+resulting binary directly. Do not use `install.sh` for your own build; it
+downloads a release binary rather than installing your local one.
+
+`chooser.sh` is an offline menu. It shows instructions without downloading
+or installing anything.
 
 Building a Linux binary yourself (`bun run build:binary:baseline`) has to happen *on*
 Linux — a container is fine. Cross-compiling from macOS or Windows embeds the host's
@@ -91,6 +137,9 @@ run it from the folder you want that data to live in. The MSI installs to
 `C:\Program Files\MySpeed` and keeps its data in `C:\ProgramData\MySpeed` instead.
 
 #### 🐳 Docker
+
+Install Docker Engine and the Compose plugin from a trusted source first.
+The MySpeed Docker setup does not install Docker for you.
 
 ```bash
 docker run -d -p 5216:5216 -v myspeed:/myspeed/data --restart=unless-stopped --name MySpeed i7gamer/myspeed
