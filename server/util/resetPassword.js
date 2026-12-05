@@ -1,4 +1,5 @@
 import config from '../models/Config.js';
+import { rotateSessionResetEpoch } from './sessionResetEpoch.js';
 import { NO_PASSWORD } from '../controller/config.js';
 
 /**
@@ -64,51 +65,27 @@ export const isMissingConfigTable = (error) =>
  * and the operator sets a real password from the interface, where the policy
  * and the confirmation box apply.
  *
- * Written through the model rather than through updateValue, which does two
- * things besides the write and neither of them survives the process boundary:
- *
- * It fires the `configUpdated` integration event, and a recovery command must
- * not be able to hang on an unreachable webhook - it would also be firing from
- * a second process that no integration belongs to.
- *
- * And it calls destroyAllSessions, which is a real guarantee where it is made:
- * a password change inside the server takes access back, and a session left
- * alive would undo that. Here it would guarantee nothing. Sessions are an
- * in-memory Map per process, so this command would clear its own - empty, it
- * has never issued one - while every session the running server holds carries
- * on untouched. Calling it anyway would only read as though the sessions had
- * been dealt with. They have not: they stay valid until they expire or the
- * server is restarted, which is what the README tells the operator to do, and
- * is the honest version of it.
- *
- * The outcome is returned rather than printed so this can be tested against a
- * real table; index.js owns the exit code, and the wording below it.
+ * The command must not fire webhooks or touch another process's in-memory
+ * session map. Instead it commits a new shared epoch with the password change.
+ * The running server checks that epoch before accepting its own browser tokens.
  */
-export const resetPassword = async () => {
+export const resetPassword = () => config.sequelize.transaction(async transaction => {
     let stored;
-
     try {
-        stored = await config.findOne({where: {key: "password"}});
+        stored = await config.findOne({where: {key: "password"}, transaction, lock: transaction.LOCK.UPDATE});
     } catch (error) {
         if (isMissingConfigTable(error)) return RESET_NO_CONFIG;
         throw error;
     }
-
-    // No row at all means the table was never seeded - an instance that has not
-    // finished its first start, or a database this was pointed at by mistake.
-    // Seeding it here would answer a lockout by inventing the configuration it
-    // was supposed to be recovering.
     if (stored === null) return RESET_NO_CONFIG;
 
-    // Said, not silently reported as a success: an operator who is still locked
-    // out after being told the password was cleared will go looking anywhere
-    // but here for the reason.
-    if (stored.value === NO_PASSWORD) return RESET_ALREADY_CLEAR;
-
-    await config.update({value: NO_PASSWORD}, {where: {key: "password"}});
-
-    return RESET_CLEARED;
-};
+    const alreadyClear = stored.value === NO_PASSWORD;
+    if (!alreadyClear)
+        await config.update({value: NO_PASSWORD}, {where: {key: "password"}, transaction});
+    // Also end sessions issued from a setup token when the password was already clear.
+    await rotateSessionResetEpoch(transaction);
+    return alreadyClear ? RESET_ALREADY_CLEAR : RESET_CLEARED;
+});
 
 /**
  * Where to look when the database held no configuration to reset.
@@ -188,5 +165,7 @@ export const clearedReport = (outcome, env = process.env) => {
             ""
         );
 
+    lines.push("  On the updated server, prior browser sessions are no longer valid.",
+        "  Restart an older running server to end its sessions.");
     return lines;
 };

@@ -268,9 +268,11 @@ keine Konfiguration findet. Im Container ist das bereits das richtige.
 Danach ist die Instanz wieder im oben beschriebenen Zustand des ersten Starts:
 offen für den Rechner, auf dem sie läuft, und für alle anderen mit Setup-Token,
 das sie bei der nächsten abgelehnten Anfrage ins Log schreibt. Ein Neustart ist
-nicht nötig; lege im Menü ein neues Passwort fest. Bereits angemeldete Sitzungen
-bleiben bis zu ihrem Ablauf gültig – für ein sofortiges Ende den Server neu
-starten.
+nicht nötig; lege im Menü ein neues Passwort fest. Mit passender Server- und
+CLI-Version beendet das Zurücksetzen bestehende Browsersitzungen bei der nächsten
+authentifizierten Anfrage, auch wenn kein Passwort gesetzt war. Läuft noch eine
+ältere Version von Server oder CLI, starte den Server neu, um diese Sitzungen
+zu beenden.
 
 Der Befehl sagt im Klartext, was passiert ist, und liefert einen Exit-Code für
 den Fall, dass etwas anderes mitliest:

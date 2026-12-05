@@ -119,31 +119,7 @@ const trustedProxies = (text) => {
 // for: a bookmark, a redirect back from the sign-in page.
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
-/**
- * Whether a browser was made to send this write by a page that is not ours.
- *
- * The proxy vouches for whoever holds its credential, and a browser attaches
- * that credential - cached Basic auth, an SSO cookie without SameSite - to a
- * form another site posts here. The session cookie is SameSite=Strict and never
- * travels on such a request; the proxy's assertion always does, so the line has
- * to be drawn here instead.
- *
- * The browser's own account of the request first, since a page cannot forge it.
- * Failing that, the Origin, which every browser sends on a cross-site write,
- * against the host that was asked for - as the proxy forwarded it, or as it
- * arrived. With neither, the caller is not a browser: there is no ambient
- * credential for another site to borrow, and a script behind the proxy keeps
- * working.
- */
-export const isCrossSiteWrite = (req) => {
-    if (typeof req.method !== "string" || SAFE_METHODS.has(req.method.toUpperCase())) return false;
-
-    const fetchSite = req.headers?.["sec-fetch-site"];
-    if (fetchSite !== undefined) return !OWN_FETCH_SITES.has(String(fetchSite).toLowerCase());
-
-    const origin = req.headers?.origin;
-    if (origin === undefined) return false;
-
+const proxyOriginMatches = (req, origin) => {
     // Null for the opaque "null" of a sandboxed frame or a redirected form, and
     // for anything else that is not an origin. No host is no match.
     const asked = hostOfOrigin(origin);
@@ -151,7 +127,35 @@ export const isCrossSiteWrite = (req) => {
         .filter((host) => typeof host === "string")
         .map((host) => host.toLowerCase());
 
-    return asked === null || !ours.includes(asked);
+    return asked !== null && ours.includes(asked);
+};
+
+/**
+ * Whether a browser was made to send this write by a page that is not ours.
+ *
+ * The proxy vouches for whoever holds its credential, and a browser attaches
+ * that credential - cached Basic auth, an SSO cookie without SameSite - to a
+ * request from another page. The session cookie uses this guard too: a
+ * sibling origin can still be same-site, even for a Strict cookie.
+ *
+ * The browser's own account of the request first, since a page cannot forge it.
+ * Failing that, the Origin, which every browser sends on a cross-site write,
+ * against the host that was asked for - as the proxy forwarded it, or as it
+ * arrived. With neither, retain compatibility with clients that omit browser
+ * metadata. Its absence does not establish who the caller is. Cookie use
+ * supplies a stricter full-origin matcher for the legacy Origin fallback.
+ */
+export const isCrossSiteWrite = (req, originMatches = proxyOriginMatches) => {
+    if (typeof req.method !== "string" || SAFE_METHODS.has(req.method.toUpperCase())) return false;
+
+    const fetchSite = req.headers?.["sec-fetch-site"];
+    if (fetchSite !== undefined)
+        return typeof fetchSite !== "string" || !OWN_FETCH_SITES.has(fetchSite.toLowerCase());
+
+    const origin = req.headers?.origin;
+    if (origin === undefined) return false;
+
+    return !originMatches(req, origin);
 };
 
 /**

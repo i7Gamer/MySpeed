@@ -262,8 +262,10 @@ no configuration there. In the container that is already the working directory.
 The instance is then back to the first-run state above: open on the machine it
 runs on, asking every other machine for a setup token, which it prints to its log
 as it turns the next request away. Nothing needs restarting; set a new password
-from the dropdown menu. Sessions already signed in stay valid until they expire —
-restart the server to end them.
+from the dropdown menu. With the matching server and CLI, a reset also ends
+existing browser sessions on their next authenticated request, even if no
+password was set. If either is still on an older version, restart the server
+to end those sessions.
 
 The command says what happened in words, and exits with a code for when something
 else is reading:
