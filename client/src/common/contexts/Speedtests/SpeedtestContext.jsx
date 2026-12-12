@@ -192,7 +192,9 @@ export const SpeedtestProvider = (props) => {
      * to settle; an earlier one returns without touching state, including its
      * loading flag, which the newer request still owns.
      */
-    const loadInitialTests = useCallback(async () => {
+    // A restored target list can clear the active filter and trigger another
+    // load without an explicit caller. It still belongs to this displayed node.
+    const loadInitialTests = useCallback(async ({node = currentNode} = {}) => {
         const generation = ++requestGeneration.current;
         const superseded = () => generation !== requestGeneration.current;
 
@@ -203,7 +205,7 @@ export const SpeedtestProvider = (props) => {
         // the previous failure over the page it had just succeeded in drawing.
         setLoadError(null);
         try {
-            const tests = await jsonRequest(`/speedtests?${listQuery()}`);
+            const tests = await jsonRequest(`/speedtests?${listQuery()}`, {}, {node});
             if (superseded()) return;
 
             setLoadError(null);
@@ -247,7 +249,7 @@ export const SpeedtestProvider = (props) => {
                 loadingRef.current = false;
             }
         }
-    }, [listQuery]);
+    }, [listQuery, currentNode]);
 
     // The paging judgements live in paging.js. They used to run inside the
     // setSpeedtests updater - which React runs twice under StrictMode, firing
@@ -419,9 +421,9 @@ export const SpeedtestProvider = (props) => {
         refreshTests();
     }, [refreshTests]);
 
-    const reloadTests = useCallback(() => {
+    const reloadTests = useCallback(options => {
         setHistoryRevision(revision => revision + 1);
-        return loadInitialTests();
+        return loadInitialTests(options);
     }, [loadInitialTests]);
 
     // The node the rows in hand belong to, so the effect below can tell a node

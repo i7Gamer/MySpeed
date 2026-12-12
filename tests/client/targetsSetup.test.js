@@ -115,7 +115,9 @@ describe("what the provider calls a first run", () => {
      * over an instance that was working a moment earlier.
      */
     it("does not turn a failed fetch into an empty list", () => {
-        const failure = context.slice(context.indexOf("} catch {"), context.indexOf("}, []);"));
+        const load = context.slice(context.indexOf("const reloadTargets"), context.indexOf("const configLoaded"));
+        assert.match(load, /} catch \{/);
+        const failure = load.slice(load.indexOf("} catch {"));
 
         assert.doesNotMatch(failure, /setTargets\(/,
             "a failed /targets fetch invents a state the server never reported");
