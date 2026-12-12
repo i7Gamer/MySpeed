@@ -276,14 +276,16 @@ export const localDeleteRequest = async (path, body = {}, headers = {}) =>
  * the client can improve on, since only it knows the range was a stand-in.
  * Callers that pass no name are unaffected: they still take the server's.
  */
-export const downloadRequest = async (path, body = {}, headers = {}, preferredName = null) => {
-    const file = await request(path, "GET", body, headers);
+export const downloadRequest = async (path, body = {}, headers = {}, preferredName = null, options) => {
+    const file = await request(path, "GET", body, headers, options);
     await assertOk(file, path);
 
     const filename = preferredName
         ?? filenameFromDisposition(file.headers.get('Content-Disposition'))
         ?? "download";
     const blob = await file.blob();
+    // The caller can leave while the response body is being read.
+    if (options?.signal?.aborted) return;
     const url = window.URL.createObjectURL(blob);
 
     let element = document.createElement('a');

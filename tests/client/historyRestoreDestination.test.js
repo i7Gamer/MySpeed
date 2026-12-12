@@ -55,7 +55,7 @@ const mountImports = ({
         setNode = changeNode;
         return h(NodeContext.Provider, {value: [[], noop, node]},
             h(ConfigContext.Provider, {value: [{retentionDays: "365"}, noop]},
-                h(SpeedtestContext.Provider, {value: {reloadTests: () => reloads.push("reload")}},
+                h(SpeedtestContext.Provider, {value: {reloadTests: options => reloads.push(options)}},
                     h(ToastNotificationContext.Provider, {value: (...args) => toasts.push(args)},
                         h(HistoryStorage, {tests: 0, close: noop})))));
     };
@@ -108,6 +108,7 @@ it("imports the file on the node displayed when the user opened the picker", {ti
     assert.deepEqual(view.calls.map(call => call.method), ["GET", "PUT"]);
     assert.ok(view.calls[0].url.startsWith("/api/nodes/7/storage/tests/history/import/"));
     assert.equal(view.calls[1].url, "/api/nodes/7/storage/tests/history/import");
+    assert.deepEqual(view.reloads, [{node: 7}]);
 });
 
 it("keeps a displayed empty local node local when another tab selects a remote node", async () => {
@@ -117,6 +118,37 @@ it("keeps a displayed empty local node local when another tab selects a remote n
         `/api/storage/tests/history/import/${view.calls[1].id}`, "/api/storage/tests/history/import"
     ]);
     assert.equal(view.toasts[0]?.[1], "green");
+    assert.deepEqual(view.reloads, [{node: 0}]);
+});
+
+it("does not start a restore after the picker outlives the displayed node", async () => {
+    const view = mountImports();
+    let picker;
+    window.HTMLInputElement.prototype.click = function () { picker = this; };
+    click(view.button);
+    await view.selectNode(9);
+    globalThis.FileReader = class {
+        readAsText() { this.result = "[]"; this.onload(); }
+    };
+    await act(async () => {
+        Object.defineProperty(picker, "files", {value: [{}]});
+        picker.onchange();
+    });
+    assert.deepEqual(view.calls, []);
+    assert.deepEqual(view.reloads, []);
+    assert.deepEqual(view.toasts, []);
+});
+
+it("does not start an upload if the displayed node changed during the receipt probe", async () => {
+    const probe = Promise.withResolvers();
+    const view = mountImports({probe: () => probe.promise});
+    await view.pick();
+    assert.equal(view.calls[0].method, "GET");
+    await view.selectNode(9);
+    await act(async () => probe.resolve(json({state: "not-started"})));
+    assert.equal(view.calls.length, 1);
+    assert.deepEqual(view.reloads, []);
+    assert.deepEqual(view.toasts, []);
 });
 
 it("asks for a node update without uploading to the legacy writer when the receipt probe is missing", async () => {
@@ -159,9 +191,15 @@ it("does not use an open repeat confirmation after the displayed node changes", 
     const view = mountImports();
     await view.pick();
     await view.pick();
-    assert.ok(confirmation());
-    view.selectNode(9);
-    await respond(t("storage.import_again"));
+    const stale = confirmation();
+    assert.ok(stale);
+    const repeat = stale.querySelector(".dialog-btn:last-child");
+    await view.selectNode(9);
+    assert.equal(confirmation(), null, "the old confirmation is dismissed on switch");
+    click(repeat);
+    await act(async () => stale.dispatchEvent(new window.AnimationEvent("animationend", {
+        bubbles: true, animationName: "fadeOut"
+    })));
     assert.equal(view.calls.length, 2, "neither destination should receive an obsolete confirmation");
     assert.equal(view.reloads.length, 1);
 });

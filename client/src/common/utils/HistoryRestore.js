@@ -22,7 +22,7 @@ const validCompletion = (receipt, total) =>
  * not the file itself. An acknowledged operation requires explicit confirmation
  * before it can be replaced with a new ID.
  */
-export const restoreHistoryFile = async (data, node = readStored("currentNode") ?? null, confirmation) => {
+export const restoreHistoryFile = async (data, node = readStored("currentNode") ?? null, confirmation, signal) => {
     if (!Array.isArray(data)) return {state: "rejected"};
     const encodedBody = JSON.stringify(data);
     // Web Crypto's digest is absent at ordinary LAN http:// origins, which
@@ -58,6 +58,7 @@ export const restoreHistoryFile = async (data, node = readStored("currentNode") 
         return validCompletion(recovered, data.length) ? complete(recovered) : {state: "unconfirmed"};
     };
 
+    if (signal?.aborted) return {state: "cancelled"};
     const check = await readStatus();
     const existing = await readJson(check);
     // Avoid sending the file at all to a destination without receipts.
@@ -73,6 +74,10 @@ export const restoreHistoryFile = async (data, node = readStored("currentNode") 
     } catch {
         return {state: "storage-unavailable"};
     }
+
+    // Leaving during the receipt probe must not start an upload. Once sent,
+    // keep recording its outcome even if the dialog has since gone away.
+    if (signal?.aborted) return {state: "cancelled"};
 
     // The destination could roll back after the probe. The old unkeyed
     // writer would ignore the header, so never send this file to its URL.

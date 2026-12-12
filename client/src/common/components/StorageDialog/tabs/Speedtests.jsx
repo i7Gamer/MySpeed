@@ -1,19 +1,17 @@
-import React, {useContext, useEffect, useRef, useState} from "react";
-import {deleteRequest, downloadRequest, patchRequest} from "@/common/utils/RequestUtil";
+import React, {useContext, useEffect, useLayoutEffect, useRef, useState} from "react";
+import {downloadRequest, request} from "@/common/utils/RequestUtil";
 import {chooseAndReadJson} from "@/common/utils/FileImport";
 import {restoreHistoryFile} from "@/common/utils/HistoryRestore";
 import {SpeedtestContext} from "@/common/contexts/Speedtests";
 import {ConfigContext} from "@/common/contexts/Config";
 import {useAlert} from "@/common/contexts/Alert";
-import {useDialogSession} from "@/common/hooks/useDialogSession";
-import {NodeContext} from "@/common/contexts/Node";
-import {LOCAL_NODE} from "@/common/contexts/Node/nodeSelection";
+import {useStorageSession} from "../useStorageSession";
 import {ToastNotificationContext} from "@/common/contexts/ToastNotification";
 import {t} from "i18next";
 import {FontAwesomeIcon} from "@fortawesome/react-fontawesome";
 import {faFileExport, faFileImport, faTrashCan, faChartLine, faClockRotateLeft, faCheck, faArrowLeft} from "@fortawesome/free-solid-svg-icons";
 import {EXPORT_FORMATS, RETENTION_DAYS_PLACEHOLDER} from "@/common/utils/InvariantText";
-import {formatWithUnit} from "@/common/utils/FormatUtil";
+import {formatWithUnit, NOT_MEASURED} from "@/common/utils/FormatUtil";
 
 /**
  * The longest history the server will keep. The same number controller/
@@ -34,7 +32,14 @@ const RETENTION_PRESETS = [
 
 const matchPreset = (days) => RETENTION_PRESETS.find(p => p.days === days)?.id || "custom";
 
-export default ({tests, close}) => {
+export default ({open, tests, close}) => {
+    const session = useStorageSession(open);
+    // A new instance never inherits a confirmation, a draft or a pending picker.
+    return <HistoryTab key={session.scope} session={session} tests={tests} close={close}/>;
+};
+
+const HistoryTab = ({session, tests, close}) => {
+    const node = session.scope;
     const [deleteWarning, setDeleteWarning] = useState(false);
     const [importing, setImporting] = useState(false);
     const importButton = useRef(null);
@@ -44,22 +49,26 @@ export default ({tests, close}) => {
     // to be read as "nothing to do", and an import appends older rows that page
     // never sees. A full reload is the only honest answer to either.
     const {reloadTests} = useContext(SpeedtestContext);
-    const [config, reloadConfig] = useContext(ConfigContext);
-    const currentNode = useContext(NodeContext)?.[2] ?? LOCAL_NODE;
-    const session = useDialogSession(true, currentNode);
+    const [config, reloadConfig, , configNode = node] = useContext(ConfigContext);
+    const retentionReady = configNode === node;
     const {openConfirm} = useAlert();
     const updateToast = useContext(ToastNotificationContext);
 
-    const initialDays = parseInt(config?.retentionDays ?? "365");
+    const initialDays = Number(config?.retentionDays ?? "365");
     const [retentionSelected, setRetentionSelected] = useState(matchPreset(initialDays));
     const [retentionCustom, setRetentionCustom] = useState(String(initialDays));
     const [savingRetention, setSavingRetention] = useState(false);
 
+    // The previous instance's config can still be in context while the
+    // selection changes. Don't offer its retention as this instance's policy.
     useEffect(() => {
-        const days = parseInt(config?.retentionDays ?? "365");
-        setRetentionSelected(matchPreset(days));
-        setRetentionCustom(String(days));
-    }, [config?.retentionDays]);
+        if (session.active && !retentionReady && configNode !== null) reloadConfig({node});
+    }, [session, retentionReady, configNode, reloadConfig, node]);
+
+    useLayoutEffect(() => {
+        setRetentionSelected(matchPreset(initialDays));
+        setRetentionCustom(String(initialDays));
+    }, [initialDays, retentionReady]);
 
     const handleSelectChange = (value) => {
         setRetentionSelected(value);
@@ -75,29 +84,32 @@ export default ({tests, close}) => {
         setRetentionCustom(String(initialDays));
     };
 
+    // A number input accepts exponents and fractions. Never turn a prefix
+    // such as the 1 in "1e3" into a one-day retention policy.
     const currentRetentionDays = retentionSelected === "custom"
-        ? parseInt(retentionCustom)
+        ? (/^[0-9]+$/.test(retentionCustom) ? Number(retentionCustom) : NaN)
         : RETENTION_PRESETS.find(p => p.id === retentionSelected)?.days;
 
-    const isRetentionValid = retentionSelected !== "custom"
-        || (!isNaN(currentRetentionDays) && currentRetentionDays >= 0 && currentRetentionDays <= MAX_RETENTION_DAYS);
+    const isRetentionValid = Number.isSafeInteger(currentRetentionDays)
+        && currentRetentionDays >= 0 && currentRetentionDays <= MAX_RETENTION_DAYS;
 
     const isRetentionDirty = String(currentRetentionDays) !== String(initialDays);
 
     const saveRetention = async () => {
-        if (!isRetentionValid) return;
+        if (!session.active || !retentionReady || !isRetentionValid || savingRetention) return;
         setSavingRetention(true);
-        // patchRequest *rejects* on a dropped connection or its ten second
+        // request *rejects* on a dropped connection or its ten second
         // abort rather than answering a non-ok response, and the rejection
         // escaped a bare onClick - so the flag was never cleared and no toast
         // appeared. The button sat disabled reading "Saving..." until the tab
         // unmounted, while every sibling mutation here reported the failure.
-        const res = await patchRequest("/config/retentionDays",
-            {value: String(currentRetentionDays)}).catch(() => null);
+        const res = await request("/config/retentionDays", "PATCH",
+            {value: String(currentRetentionDays)}, {}, {node}).catch(() => null);
+        if (!session.active) return;
         setSavingRetention(false);
         if (res?.ok) {
             updateToast(t("storage.retention_saved"), "green", faCheck);
-            reloadConfig();
+            reloadConfig({node});
         } else {
             updateToast(t("dropdown.changes_unsaved"), "red");
         }
@@ -107,26 +119,34 @@ export default ({tests, close}) => {
     // back the raw response, and a refused delete used to report "history
     // cleared" over a table the server had left untouched.
     const deleteHistory = () => {
+        if (!session.active) return;
         if (!deleteWarning) {
             setDeleteWarning(true);
             return;
         }
 
-        deleteRequest("/storage/tests/history").then((res) => {
-            setDeleteWarning(false);
+        setDeleteWarning(false);
+        request("/storage/tests/history", "DELETE", {}, {}, {node}).then((res) => {
+            if (!session.active) return;
             if (!res.ok) return updateToast(t("dropdown.changes_unsaved"), "red");
 
-            reloadTests();
+            reloadTests({node});
             updateToast(t("storage.history_cleared"), "green", faTrashCan);
             close();
-        }).catch(() => updateToast(t("dropdown.changes_unsaved"), "red"));
+        }).catch(() => {
+            if (session.active) updateToast(t("dropdown.changes_unsaved"), "red");
+        });
     }
 
     const downloadHistory = (type) => {
-        downloadRequest(`/storage/tests/history/${type}`).then(() => {
+        if (!session.active) return;
+        downloadRequest(`/storage/tests/history/${type}`, {}, {}, null, {node, signal: session.signal}).then(() => {
+            if (!session.active) return;
             updateToast(t("storage.tests_exported"), "green", faFileExport);
             close();
-        }).catch((error) => updateToast(error.message || t("dropdown.changes_unsaved"), "red"));
+        }).catch((error) => {
+            if (session.active) updateToast(error.message || t("dropdown.changes_unsaved"), "red");
+        });
     }
 
     useEffect(() => {
@@ -139,28 +159,29 @@ export default ({tests, close}) => {
     }, [importing]);
 
     const importHistory = async () => {
-        if (importing) return;
+        if (!session.active || importing) return;
         // The file picker can outlive the shared node preference. The
         // initiating tab's displayed selection owns this restore.
         setImporting(true);
         try {
             const data = await chooseAndReadJson();
-            if (data === null) return;
-            let result = await restoreHistoryFile(data, currentNode);
+            if (data === null || !session.active) return;
+            let result = await restoreHistoryFile(data, node, undefined, session.signal);
+            if (!session.active) return;
             if (result.state === "confirmation-required") {
-                if (!session.active) return;
                 const repeat = result.confirmation.state === "acknowledged";
                 const label = repeat ? t("storage.import_again") : t("storage.import_resume");
                 const description = repeat ? t("storage.import_again_warning") : t("storage.import_resume_desc");
                 const confirmed = await openConfirm(label, description, {
-                    buttonText: label, danger: repeat, defaultToCancel: repeat
+                    buttonText: label, danger: repeat, defaultToCancel: repeat, dismissSignal: session.signal
                 });
                 if (!session.active) return;
                 if (confirmed !== true) {
                     returnImportFocus.current = true;
                     return;
                 }
-                result = await restoreHistoryFile(data, currentNode, result.confirmation);
+                result = await restoreHistoryFile(data, node, result.confirmation, session.signal);
+                if (!session.active) return;
             }
             const {state, total, imported, skipped} = result;
             if (state === "confirmation-expired") {
@@ -179,12 +200,12 @@ export default ({tests, close}) => {
                     ? t("storage.tests_imported_partial", {imported, skipped})
                     : t("storage.tests_imported"),
                 skipped ? "orange" : "green", faFileImport);
-            reloadTests();
+            reloadTests({node});
             close();
         } catch {
-            updateToast(t("storage.import_test_error"), "red");
+            if (session.active) updateToast(t("storage.import_test_error"), "red");
         } finally {
-            setImporting(false);
+            if (session.active) setImporting(false);
         }
     }
 
@@ -206,6 +227,7 @@ export default ({tests, close}) => {
                     <FontAwesomeIcon icon={faClockRotateLeft}/>
                     <h3 title={t("storage.retention_desc")}>{t("storage.retention")}</h3>
                 </div>
+                {!retentionReady ? <p className="storage-row-value">{NOT_MEASURED}</p> :
                 <div className="storage-row-actions storage-retention-controls">
                     {retentionSelected === "custom" ? (
                         <>
@@ -258,7 +280,7 @@ export default ({tests, close}) => {
                     >
                         {savingRetention ? t("dialog.saving") : t("dialog.save")}
                     </button>
-                </div>
+                </div>}
             </div>
 
             <div className="storage-row">

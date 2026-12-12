@@ -20,6 +20,7 @@ export const ConfigContext = createContext({});
 
 export const ConfigProvider = (props) => {
     const [config, setConfig] = useState({});
+    const [configNode, setConfigNode] = useState(null);
     const alert = useAlert();
     // The refusal a dismissed prompt left behind, or null while there is
     // nothing to explain. Held as an object because the type itself may be
@@ -134,6 +135,7 @@ export const ConfigProvider = (props) => {
      * sat behind it until someone came back and pressed the button.
      */
     const retryTimer = useRef(null);
+    const retryNode = useRef();
     const retryAttempt = useRef(0);
     const unreachableDialog = useRef(null);
 
@@ -167,7 +169,10 @@ export const ConfigProvider = (props) => {
     // nothing. Defined below the chain for the same reason it is named in the
     // dependency list: a dependency in its temporal dead zone is a
     // ReferenceError, not a lint warning.
-    const reloadConfig = useCallback(() => {
+    const reloadConfig = useCallback(({node} = {}) => {
+        // Only callers supplying a node opt in to pinning retries too.
+        const source = node ?? readStored("currentNode");
+        retryNode.current = node;
         const generation = ++requestGeneration.current;
         const superseded = () => generation !== requestGeneration.current;
 
@@ -175,12 +180,14 @@ export const ConfigProvider = (props) => {
         // see configRetry for the schedule.
         const retryLater = () => {
             clearTimeout(retryTimer.current);
-            retryTimer.current = setTimeout(reloadConfig, configRetryDelay(retryAttempt.current++));
+            retryTimer.current = setTimeout(() => {
+                if (!superseded()) reloadConfig({node});
+            }, configRetryDelay(retryAttempt.current++));
         };
 
         // Not reported as a lost session: this is the one request that reads
         // its own 401 into the prompt, and reporting it would load it again.
-        return request("/config", "GET", {}, {}, {reportsExpiry: false}).then(async res => {
+        return request("/config", "GET", {}, {}, {reportsExpiry: false, node: source}).then(async res => {
             // The refusal says which credential it wants, and that is the whole
             // reason the right question can be asked. Throwing a bare 1 here
             // discarded it one line before it was needed, so every refusal -
@@ -224,9 +231,10 @@ export const ConfigProvider = (props) => {
             // and the redirect took the config with it, leaving every consumer
             // reading {} for the rest of the session. Where to be and what to
             // hold are two separate answers.
-            const {config: loaded, redirectToNodes} = configOutcome(result, readStored("currentNode"));
+            const {config: loaded, redirectToNodes} = configOutcome(result, node ?? readStored("currentNode"));
 
             setConfig(loaded);
+            setConfigNode(Number(source));
             if (redirectToNodes) navigate("/nodes");
         }).catch((reason) => {
             // A stale failure is dropped like a stale answer: it steers
@@ -237,7 +245,7 @@ export const ConfigProvider = (props) => {
             // The reason travels with it: a refusal that wants a credential is
             // not a node that has gone away, and only one of the two is
             // answered by moving the visitor - see failureOutcome.
-            if (failureOutcome(readStored("currentNode"), reason).redirectToNodes) {
+            if (failureOutcome(node ?? readStored("currentNode"), reason).redirectToNodes) {
                 stopRetrying();
                 return navigate("/nodes");
             }
@@ -281,7 +289,7 @@ export const ConfigProvider = (props) => {
             if (!unreachableDialog.current || document.visibilityState === "hidden") return;
 
             clearTimeout(retryTimer.current);
-            reloadConfig();
+            reloadConfig({node: retryNode.current});
         };
 
         window.addEventListener("online", retryNow);
@@ -339,8 +347,8 @@ export const ConfigProvider = (props) => {
     // One identity per change, the way AlertContext hands its value out: the
     // providers nest, and an inline array re-rendered everything below on
     // every render of this one.
-    const contextValue = useMemo(() => [config, reloadConfig, checkConfig],
-        [config, reloadConfig, checkConfig]);
+    const contextValue = useMemo(() => [config, reloadConfig, checkConfig, configNode],
+        [config, reloadConfig, checkConfig, configNode]);
 
     // The welcome wizard used to hang here, keyed on provider === "none".
     // "Not set up yet" became an empty target list, so it moved to the

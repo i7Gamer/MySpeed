@@ -1,5 +1,11 @@
 import React, {useContext, useState} from "react";
-import {deleteRequest, downloadRequest, putRequest} from "@/common/utils/RequestUtil";
+import {downloadRequest, request} from "@/common/utils/RequestUtil";
+import {readStored} from "@/common/utils/Storage";
+import {ConfigContext} from "@/common/contexts/Config";
+import {NodeContext} from "@/common/contexts/Node";
+import {isLocalNode} from "@/common/contexts/Node/nodeSelection";
+import {TargetsContext} from "@/common/contexts/Targets";
+import {useStorageSession} from "../useStorageSession";
 import {chooseAndReadJson} from "@/common/utils/FileImport";
 import {ToastNotificationContext} from "@/common/contexts/ToastNotification";
 import {t} from "i18next";
@@ -7,7 +13,17 @@ import {FontAwesomeIcon} from "@fortawesome/react-fontawesome";
 import ToggleSwitch from "@/common/components/ToggleSwitch";
 import {faClockRotateLeft, faFileExport, faFileImport} from "@fortawesome/free-solid-svg-icons";
 
-export default ({close}) => {
+export default ({open, close}) => {
+    const session = useStorageSession(open);
+    // A switch also clears the opt-in to include secrets in the export.
+    return <ConfigurationTab key={session.scope} session={session} close={close}/>;
+};
+
+const ConfigurationTab = ({session, close}) => {
+    const node = session.scope;
+    const [, reloadConfig] = useContext(ConfigContext);
+    const {reloadTargets} = useContext(TargetsContext);
+    const updateNodes = useContext(NodeContext)?.[1];
     const [deleteWarning, setDeleteWarning] = useState(false);
     const updateToast = useContext(ToastNotificationContext);
 
@@ -16,40 +32,60 @@ export default ({close}) => {
     // carries node passwords, integration tokens and the admin password hash.
     const [includeSecrets, setIncludeSecrets] = useState(false);
 
+    // Rebuilding all providers at the same URL is only safe if that would
+    // reopen this instance. Never overwrite another tab's selection to do it.
+    const refreshAfterReplacement = () => {
+        const stored = readStored("currentNode");
+        if (isLocalNode(stored) ? isLocalNode(node) : stored === String(node))
+            return window.location.reload();
+
+        reloadConfig({node});
+        reloadTargets({node});
+        if (isLocalNode(node)) updateNodes();
+    };
+
     // Every action below answers with a toast either way: the helpers hand
     // back the raw response, and a refused reset used to report "completed"
     // over a configuration the server had left untouched.
     const exportConfig = () => {
-        downloadRequest(`/storage/config${includeSecrets ? "?includeSecrets=true" : ""}`).then(() => {
+        if (!session.active) return;
+        const path = `/storage/config${includeSecrets ? "?includeSecrets=true" : ""}`;
+        downloadRequest(path, {}, {}, null, {node, signal: session.signal}).then(() => {
+            if (!session.active) return;
             updateToast(t("storage.settings_exported"), "green", faFileExport);
             close();
-        }).catch((error) => updateToast(error.message || t("dropdown.changes_unsaved"), "red"));
+        }).catch((error) => {
+            if (session.active) updateToast(error.message || t("dropdown.changes_unsaved"), "red");
+        });
     }
 
     const importConfig = async () => {
+        if (!session.active) return;
         // The helper owns the picker and the parse: a truncated backup used to
         // throw uncaught inside reader.onload, and nothing on screen moved.
         let data;
         try {
             data = await chooseAndReadJson();
         } catch {
-            return updateToast(t("storage.import_config_error"), "red");
+            if (session.active) updateToast(t("storage.import_config_error"), "red");
+            return;
         }
 
-        if (data === null) return;
+        if (data === null || !session.active) return;
 
-        const res = await putRequest("/storage/config", data).catch(() => null);
+        const res = await request("/storage/config", "PUT", data, {}, {node}).catch(() => null);
 
         // A restore is abandoned whole on the first value it cannot read, and the
         // route names that value. Reading only res.ok left the operator holding a
         // file that would not go back and every stored key to bisect by hand -
         // which is exactly what the server had already worked out and sent.
         const body = res?.ok ? null : await res?.json().catch(() => null);
+        if (!session.active) return;
 
         if (res?.ok) {
             updateToast(t("storage.settings_imported"), "green", faFileImport);
             close();
-            window.location.reload();
+            refreshAfterReplacement();
             return;
         }
 
@@ -65,19 +101,23 @@ export default ({close}) => {
     }
 
     const factoryReset = () => {
+        if (!session.active) return;
         if (!deleteWarning) {
             setDeleteWarning(true);
             return;
         }
 
-        deleteRequest("/storage/config").then((res) => {
-            setDeleteWarning(false);
+        setDeleteWarning(false);
+        request("/storage/config", "DELETE", {}, {}, {node}).then((res) => {
+            if (!session.active) return;
             if (!res.ok) return updateToast(t("dropdown.changes_unsaved"), "red");
 
             updateToast(t("storage.factory_reset_completed"), "green", faClockRotateLeft);
             close();
-            window.location.reload();
-        }).catch(() => updateToast(t("dropdown.changes_unsaved"), "red"));
+            refreshAfterReplacement();
+        }).catch(() => {
+            if (session.active) updateToast(t("dropdown.changes_unsaved"), "red");
+        });
     }
 
     return (
