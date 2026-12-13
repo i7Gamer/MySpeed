@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, useRef } from "react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faDownload, faChevronDown, faFileLines, faCode } from "@fortawesome/free-solid-svg-icons";
+import { faDownload, faChevronDown, faFileLines, faCode, faPrint } from "@fortawesome/free-solid-svg-icons";
 import { t } from "i18next";
 import { downloadRequest } from "@/common/utils/RequestUtil";
 import { formatDateParam, timezoneParams } from "@/common/utils/TimeframeUtil";
@@ -18,7 +18,7 @@ import {EXPORT_FORMATS} from "@/common/utils/InvariantText";
  *               rows while the chip row above says one target is the same
  *               mismatch a range-wide export under a narrowed range would be.
  */
-export const ExportButton = ({ dateRange, allTime = false, target = null }) => {
+export const ExportButton = ({ dateRange, allTime = false, target = null, onProviderReport = null }) => {
     const alert = useAlert();
     const [isOpen, setIsOpen] = useState(false);
     const [exporting, setExporting] = useState(false);
@@ -77,6 +77,15 @@ export const ExportButton = ({ dateRange, allTime = false, target = null }) => {
         e.preventDefault();
         setIsOpen(false);
         buttonRef.current?.focus();
+    };
+
+    // This is a local preview, not a third format on the export endpoint.
+    // Keep it synchronous so opening the new tab is still a user gesture.
+    const preview = () => {
+        setIsOpen(false);
+        buttonRef.current?.focus();
+        const message = onProviderReport();
+        if (message) alert.openAlert(t("statistics.report.title"), message, {buttonText: t("dialog.okay")});
     };
 
     const handleExport = async (format) => {
@@ -149,7 +158,7 @@ export const ExportButton = ({ dateRange, allTime = false, target = null }) => {
                 the menu, opened it, and then had nothing to press. Each holds an
                 icon and a span, which a button may contain. */}
             {isOpen && (
-                <div className="export-dropdown" ref={dropdownRef}>
+                <div className="export-dropdown" ref={dropdownRef} data-report={onProviderReport ? "true" : undefined}>
                     <button type="button" className="export-option" onClick={() => handleExport('csv')}>
                         <FontAwesomeIcon icon={faFileLines} />
                         <span>{EXPORT_FORMATS.csv}</span>
@@ -158,6 +167,12 @@ export const ExportButton = ({ dateRange, allTime = false, target = null }) => {
                         <FontAwesomeIcon icon={faCode} />
                         <span>{EXPORT_FORMATS.json}</span>
                     </button>
+                    {onProviderReport && (
+                        <button type="button" className="export-option" onClick={preview}>
+                            <FontAwesomeIcon icon={faPrint} />
+                            <span>{t("statistics.report.title")}</span>
+                        </button>
+                    )}
                 </div>
             )}
         </div>

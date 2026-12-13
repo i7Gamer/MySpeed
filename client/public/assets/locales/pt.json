@@ -414,6 +414,24 @@
       "complete": "Todos os testes deste período já estão sendo mostrados",
       "loading": "Carregando a série completa…"
     },
+    "report": {
+      "title": "Relatório para o provedor",
+      "print": "Imprimir ou salvar como PDF",
+      "local": "Prévia local. Nada é enviado.",
+      "dated": "Testes com data e hora",
+      "rating": "Cumprimento da meta",
+      "missed": "Meta não atingida",
+      "insufficient": "Não há medições suficientes para indicar as velocidades habituais.",
+      "unrated": "Nenhum teste bem-sucedido pôde ser avaliado em relação a uma meta.",
+      "grading": "Um teste atinge a meta se cumprir todos os limites aplicáveis: velocidades ≥ {{speed}}% e ping < {{ping}}% das metas correspondentes. Só contam valores medidos com uma meta.",
+      "reference": "Metas aplicadas",
+      "single": "Escolha um único destino de teste, mesmo que só um tenha resultados.",
+      "mismatch": "Os resultados não correspondem à seleção. Atualize as estatísticas e tente novamente.",
+      "blocked": "Permita uma nova aba para a visualização de impressão e tente novamente.",
+      "history": "Escolha um período que contenha apenas testes do destino atual.",
+      "unknown": "Este resumo não permite confirmar se a meta foi atingida.",
+      "coverage": "Cada mediana usa as medições disponíveis para essa métrica. O número de amostras pode variar."
+    },
     "export": {
       "button": "Exportar"
     },

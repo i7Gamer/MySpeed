@@ -75,6 +75,11 @@ export const TargetsProvider = ({children}) => {
      * target that means something else.
      */
     const requestGeneration = useRef(0);
+    // A saved edit starts a reload but deliberately leaves the old labels
+    // visible. An export must not mistake those for verified live settings.
+    // Read at the instant of the gesture, not during render. A failed reload
+    // leaves the snapshot invalid until the next successful answer.
+    const verifiedList = useRef(null);
     // The permission the list in hand was fetched under - see permission.js.
     const fetchedUnderRef = useRef(undefined);
     /**
@@ -89,6 +94,7 @@ export const TargetsProvider = ({children}) => {
     const everHadTargets = useRef(false);
 
     const reloadTargets = useCallback(async () => {
+        verifiedList.current = null;
         const generation = ++requestGeneration.current;
         const superseded = () => generation !== requestGeneration.current;
 
@@ -104,6 +110,7 @@ export const TargetsProvider = ({children}) => {
             const list = Array.isArray(rows) ? rows : [];
             if (list.length > 0) everHadTargets.current = true;
 
+            verifiedList.current = list;
             setTargets(list);
         } catch {
             /*
@@ -241,6 +248,7 @@ export const TargetsProvider = ({children}) => {
              */
             loaded: targets !== null,
             targets: list,
+            canSnapshotTargets: () => verifiedList.current === list,
             byId: Object.fromEntries(list.map((target) => [target.id, target])),
             /**
              * The chip selection, resolved once here rather than in each of the

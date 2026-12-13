@@ -438,6 +438,24 @@
       "complete": "Wszystkie testy z tego zakresu są już pokazane",
       "loading": "Wczytywanie pełnej serii…"
     },
+    "report": {
+      "title": "Raport dla dostawcy",
+      "print": "Drukuj lub zapisz jako PDF",
+      "local": "Podgląd lokalny. Nic nie jest wysyłane.",
+      "dated": "Testy ze znacznikiem czasu",
+      "rating": "Ocena celów",
+      "missed": "Cel nieosiągnięty",
+      "insufficient": "Za mało pomiarów, by określić typowe prędkości.",
+      "unrated": "Nie można ocenić żadnego udanego testu względem celu.",
+      "grading": "Test osiąga cel, jeśli spełnia wszystkie obowiązujące progi: prędkości ≥ {{speed}}% i ping < {{ping}}% odpowiednich wartości docelowych. Liczą się tylko pomiary z określoną wartością docelową.",
+      "reference": "Zastosowane wartości docelowe",
+      "single": "Wybierz jeden cel testów, nawet jeśli tylko jeden ma wyniki.",
+      "mismatch": "Wyniki nie pasują do wyboru. Odśwież statystyki i spróbuj ponownie.",
+      "blocked": "Zezwól na otwarcie podglądu wydruku w nowej karcie i spróbuj ponownie.",
+      "history": "Wybierz okres zawierający tylko testy bieżącego celu.",
+      "unknown": "Na podstawie tego podsumowania nie można potwierdzić osiągnięcia celu.",
+      "coverage": "Każda mediana opiera się na dostępnych pomiarach danej wartości. Liczba próbek może się różnić."
+    },
     "export": {
       "button": "Eksportuj"
     },

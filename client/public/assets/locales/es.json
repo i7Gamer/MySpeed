@@ -414,6 +414,24 @@
       "complete": "Ya se muestran todos los tests de este rango",
       "loading": "Cargando la serie completa…"
     },
+    "report": {
+      "title": "Informe para el proveedor",
+      "print": "Imprimir o guardar como PDF",
+      "local": "Vista previa local. No se envía nada.",
+      "dated": "Pruebas con fecha y hora",
+      "rating": "Cumplimiento del objetivo",
+      "missed": "Objetivo no alcanzado",
+      "insufficient": "No hay suficientes mediciones para indicar las velocidades habituales.",
+      "unrated": "No se pudo evaluar ninguna prueba correcta con respecto a un objetivo.",
+      "grading": "Una prueba alcanza el objetivo si cumple todos los umbrales aplicables: velocidades ≥ {{speed}} % y ping < {{ping}} % de sus respectivos objetivos. Solo cuentan los valores medidos con un objetivo.",
+      "reference": "Objetivos aplicados",
+      "single": "Selecciona un solo destino de prueba, aunque solo uno tenga resultados.",
+      "mismatch": "Los resultados no coinciden con la selección. Actualiza las estadísticas y vuelve a intentarlo.",
+      "blocked": "Permite que la vista previa de impresión se abra en otra pestaña y vuelve a intentarlo.",
+      "history": "Selecciona un periodo que solo incluya pruebas del destino actual.",
+      "unknown": "Este resumen no permite confirmar si se alcanzó el objetivo.",
+      "coverage": "Cada mediana se calcula con las mediciones disponibles de esa métrica. El número de muestras puede variar."
+    },
     "export": {
       "button": "Exportar"
     },

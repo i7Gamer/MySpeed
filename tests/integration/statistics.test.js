@@ -371,6 +371,19 @@ describe("GET /api/speedtests/statistics", () => {
             assert.deepEqual(body.targetMet, {met: 1, measured: 3});
         });
 
+        it("returns the effective grading limits in the same single-target answer", async () => {
+            const line = await seedTarget({name: "private label", optimalDownload: 500});
+            await seedTests(server.tests, [
+                at("2025-08-05T10:00:00.000Z", {targetId: line.id, download: 80}),
+                at("2025-08-05T11:00:00.000Z", {targetId: line.id, download: 80})
+            ]);
+            for (const filter of ["", `&target=${line.id}`]) {
+                const {body} = await statistics(RANGE + filter);
+                assert.deepEqual(body.targetLimits, {download: 500, upload: 50, ping: 25});
+                assert.deepEqual(body.targetMet, {met: 0, measured: 2});
+            }
+        });
+
         it("judges a target's rows by its own optimal values", async () => {
             const strict = await seedTarget({provider: "ookla", name: "Strict", optimalDownload: 1000});
             await seedTests(server.tests, [
@@ -379,6 +392,7 @@ describe("GET /api/speedtests/statistics", () => {
             ]);
 
             const {body} = await statistics(RANGE);
+            assert.equal(Object.hasOwn(body, "targetLimits"), false);
             assert.deepEqual(body.targetMet, {met: 1, measured: 2},
                 "the target's own optimum must judge its rows, and the settings the untargeted one");
         });
@@ -393,6 +407,7 @@ describe("GET /api/speedtests/statistics", () => {
         it("answers zero counts, not a missing block, for an empty window", async () => {
             const {body} = await statistics(RANGE);
             assert.deepEqual(body.targetMet, {met: 0, measured: 0});
+            assert.equal(Object.hasOwn(body, "targetLimits"), false);
         });
 
         it("counts the previous window by the same optima", async () => {

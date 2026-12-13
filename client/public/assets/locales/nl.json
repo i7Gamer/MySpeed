@@ -408,6 +408,24 @@
       "complete": "Elke test in dit bereik wordt al getoond",
       "loading": "De volledige reeks wordt geladen…"
     },
+    "report": {
+      "title": "Rapport voor de provider",
+      "print": "Afdrukken of opslaan als pdf",
+      "local": "Lokaal voorbeeld. Er wordt niets verstuurd.",
+      "dated": "Tests met tijdstempel",
+      "rating": "Doelen behaald",
+      "missed": "Doel niet gehaald",
+      "insufficient": "Te weinig metingen voor een representatieve snelheid.",
+      "unrated": "Geen geslaagde tests konden aan een doel worden getoetst.",
+      "grading": "Een test haalt het doel als alle toepasselijke drempels zijn gehaald: snelheden ≥ {{speed}}% en ping < {{ping}}% van de bijbehorende streefwaarden. Alleen metingen met een streefwaarde tellen mee.",
+      "reference": "Toegepaste streefwaarden",
+      "single": "Selecteer één testdoel, ook als er maar één resultaten heeft.",
+      "mismatch": "De resultaten passen niet bij de selectie. Vernieuw de statistieken en probeer het opnieuw.",
+      "blocked": "Sta een nieuw tabblad voor het afdrukvoorbeeld toe en probeer het opnieuw.",
+      "history": "Kies een periode met alleen tests voor het huidige testdoel.",
+      "unknown": "Dit overzicht kan niet bevestigen of het doel is gehaald.",
+      "coverage": "Elke mediaan is gebaseerd op de beschikbare metingen voor die waarde. Het aantal metingen kan verschillen."
+    },
     "export": {
       "button": "Exporteren"
     },

@@ -433,7 +433,7 @@ describe("the settings menu answers the keyboard", () => {
  */
 describe("the export menu answers the keyboard", () => {
     it("offers its formats as buttons rather than bare divs", () => {
-        assert.deepEqual(elementsCarrying(exportMenu, "export-option"), ["button", "button"],
+        assert.deepEqual(elementsCarrying(exportMenu, "export-option"), ["button", "button", "button"],
             "an export format is not a button, so no keyboard can choose one");
     });
 

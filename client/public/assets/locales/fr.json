@@ -414,6 +414,24 @@
       "complete": "Tous les tests de cette plage sont déjà affichés",
       "loading": "Chargement de la série complète…"
     },
+    "report": {
+      "title": "Rapport pour le fournisseur",
+      "print": "Imprimer ou enregistrer en PDF",
+      "local": "Aperçu local. Aucun envoi.",
+      "dated": "Tests horodatés",
+      "rating": "Respect des objectifs",
+      "missed": "Objectif non atteint",
+      "insufficient": "Trop peu de mesures pour indiquer les débits habituels.",
+      "unrated": "Aucun test réussi ne peut être évalué par rapport à un objectif.",
+      "grading": "Un test atteint son objectif s’il respecte tous les seuils applicables : débits ≥ {{speed}} % et ping < {{ping}} % des objectifs respectifs. Seules les mesures assorties d’un objectif comptent.",
+      "reference": "Objectifs appliqués",
+      "single": "Sélectionnez une seule cible de test, même si une seule a des résultats.",
+      "mismatch": "Les résultats ne correspondent pas à la sélection. Actualisez les statistiques et réessayez.",
+      "blocked": "Autorisez un nouvel onglet pour l’aperçu avant impression et réessayez.",
+      "history": "Sélectionnez une période ne contenant que les tests de la cible actuelle.",
+      "unknown": "Ce résumé ne permet pas de confirmer l’atteinte des objectifs.",
+      "coverage": "Chaque médiane repose sur les mesures disponibles pour cet indicateur. Leur nombre peut varier."
+    },
     "export": {
       "button": "Exportation"
     },

@@ -414,6 +414,24 @@
       "complete": "Tutti i test di questo intervallo sono già mostrati",
       "loading": "Caricamento della serie completa…"
     },
+    "report": {
+      "title": "Rapporto per il fornitore",
+      "print": "Stampa o salva come PDF",
+      "local": "Anteprima locale. Non viene inviato nulla.",
+      "dated": "Test con data e ora",
+      "rating": "Raggiungimento degli obiettivi",
+      "missed": "Obiettivo non raggiunto",
+      "insufficient": "Misurazioni insufficienti per indicare le velocità abituali.",
+      "unrated": "Nessun test riuscito è valutabile rispetto a un obiettivo.",
+      "grading": "Un test raggiunge l’obiettivo se rispetta tutte le soglie applicabili: velocità ≥ {{speed}}% e ping < {{ping}}% dei rispettivi obiettivi. Contano solo i valori misurati con un obiettivo.",
+      "reference": "Obiettivi applicati",
+      "single": "Seleziona una sola destinazione di test, anche se solo una ha risultati.",
+      "mismatch": "I risultati non corrispondono alla selezione. Aggiorna le statistiche e riprova.",
+      "blocked": "Consenti una nuova scheda per l’anteprima di stampa e riprova.",
+      "history": "Seleziona un periodo contenente solo i test della destinazione attuale.",
+      "unknown": "Questo riepilogo non consente di confermare il raggiungimento dell’obiettivo.",
+      "coverage": "Ogni mediana usa le misure disponibili per quella metrica. Il numero di campioni può variare."
+    },
     "export": {
       "button": "Esporta"
     },

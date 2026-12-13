@@ -408,6 +408,24 @@
       "complete": "In diesem Zeitraum werden bereits alle Tests angezeigt",
       "loading": "Vollständige Datenreihe wird geladen…"
     },
+    "report": {
+      "title": "Bericht für den Anbieter",
+      "print": "Drucken oder als PDF speichern",
+      "local": "Lokale Vorschau. Es wird nichts versendet.",
+      "dated": "Tests mit Zeitstempel",
+      "rating": "Zielerreichung",
+      "missed": "Ziel verfehlt",
+      "insufficient": "Zu wenige Messungen für typische Geschwindigkeiten.",
+      "unrated": "Kein erfolgreicher Test liess sich anhand eines Zielwerts beurteilen.",
+      "grading": "Ein Test erreicht sein Ziel, wenn alle anwendbaren Schwellen eingehalten sind: Geschwindigkeit ≥ {{speed}} % und Ping < {{ping}} % des jeweiligen Zielwerts. Nur Messwerte mit Zielwert zählen.",
+      "reference": "Verwendete Zielwerte",
+      "single": "Wähle ein einzelnes Testziel aus, auch wenn nur eines Ergebnisse hat.",
+      "mismatch": "Die Ergebnisse passen nicht zur Auswahl. Lade die Statistik neu und versuche es nochmals.",
+      "blocked": "Erlaube einen neuen Tab für die Druckvorschau und versuche es nochmals.",
+      "history": "Wähle einen Zeitraum, der nur Tests deines aktuellen Testziels enthält.",
+      "unknown": "Die Zielerreichung lässt sich mit dieser Zusammenfassung nicht bestätigen.",
+      "coverage": "Jeder Median beruht auf den verfügbaren Messwerten der jeweiligen Kennzahl. Die Anzahl kann variieren."
+    },
     "export": {
       "button": "Exportieren"
     },
