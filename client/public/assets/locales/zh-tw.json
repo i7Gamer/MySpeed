@@ -306,6 +306,14 @@
     "days_ago_other": "{{days}} 天"
   },
   "test": {
+    "nearby": {
+      "compare": "比較其他目標",
+      "method": "顯示此節點上其他各目標在目標 #{{target}} 測試失敗前（−）後（+）{{minutes}} 分鐘內最接近的結果。僅憑時間無法確定原因。",
+      "completed": "已完成",
+      "missing": "此時段內沒有結果",
+      "only": "此節點未設定其他目標。",
+      "unavailable": "無法比較。"
+    },
     "not_available": "目前沒有可用的測試",
     "not_available_in_range": "{{from}} 至 {{to}} 之間沒有測試",
     "show_all_time": "顯示全部時間",

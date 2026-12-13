@@ -306,6 +306,14 @@
     "days_ago_other": "{{days}} hari"
   },
   "test": {
+    "nearby": {
+      "compare": "Bandingkan target lain",
+      "method": "Hasil terdekat untuk setiap target lain pada simpul ini, hingga {{minutes}} menit sebelum (−) atau sesudah (+) kegagalan pada target #{{target}}. Waktu saja tidak menunjukkan penyebabnya.",
+      "completed": "Selesai",
+      "missing": "Tidak ada hasil dalam rentang ini",
+      "only": "Tidak ada target lain di simpul ini.",
+      "unavailable": "Perbandingan tidak tersedia."
+    },
     "not_available": "Saat ini tidak ada pengujian yang tersedia",
     "not_available_in_range": "Tidak ada pengujian antara {{from}} dan {{to}}",
     "show_all_time": "Tampilkan seluruh riwayat",

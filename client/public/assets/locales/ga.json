@@ -321,6 +321,14 @@
     "days_ago_two": "{{days}} lá"
   },
   "test": {
+    "nearby": {
+      "compare": "Cuir spriocanna eile i gcomparáid",
+      "method": "An toradh is gaire do gach sprioc eile ar an nód seo, suas le {{minutes}} nóiméad roimh (−) nó tar éis (+) na teipe ar sprioc #{{target}}. Ní léir an chúis ón am amháin.",
+      "completed": "Críochnaithe",
+      "missing": "Gan toradh le linn na tréimhse seo",
+      "only": "Níl aon sprioc eile cumraithe ar an nód seo.",
+      "unavailable": "Níl an chomparáid ar fáil."
+    },
     "not_available": "Níl aon tástálacha ar fáil faoi láthair",
     "not_available_in_range": "Níl aon tástálacha idir {{from}} agus {{to}}",
     "show_all_time": "Taispeáin an t-am ar fad",

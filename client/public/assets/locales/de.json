@@ -306,6 +306,14 @@
     "days_ago_other": "{{days}} Tagen"
   },
   "test": {
+    "nearby": {
+      "compare": "Andere Ziele vergleichen",
+      "method": "Jeweils das nächste Ergebnis der anderen Ziele auf diesem Knoten, bis zu {{minutes}} Minuten vor (−) oder nach (+) dem Fehler bei Ziel #{{target}}. Die Zeiten allein zeigen nicht die Ursache.",
+      "completed": "Abgeschlossen",
+      "missing": "Kein Ergebnis in diesem Zeitraum",
+      "only": "Auf diesem Knoten ist kein weiteres Ziel eingerichtet.",
+      "unavailable": "Vergleich nicht verfügbar."
+    },
     "not_available": "Es liegen aktuell keine Tests vor",
     "not_available_in_range": "Keine Tests zwischen {{from}} und {{to}}",
     "show_all_time": "Gesamten Zeitraum anzeigen",

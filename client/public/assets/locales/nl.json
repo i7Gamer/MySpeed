@@ -306,6 +306,14 @@
     "days_ago_other": "{{days}} dagen"
   },
   "test": {
+    "nearby": {
+      "compare": "Andere doelen vergelijken",
+      "method": "Per ander doel op dit knooppunt het dichtstbijzijnde resultaat, tot {{minutes}} minuten vóór (−) of na (+) de mislukte test op #{{target}}. Het tijdstip alleen zegt niets over de oorzaak.",
+      "completed": "Voltooid",
+      "missing": "Geen resultaat in deze periode",
+      "only": "Op dit knooppunt is geen ander doel ingesteld.",
+      "unavailable": "Vergelijking niet beschikbaar."
+    },
     "not_available": "Er zijn momenteel geen tests beschikbaar",
     "not_available_in_range": "Geen tests tussen {{from}} en {{to}}",
     "show_all_time": "Volledige geschiedenis tonen",

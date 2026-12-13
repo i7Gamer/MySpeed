@@ -334,6 +334,14 @@
     "days_ago_many": "{{days}} dny"
   },
   "test": {
+    "nearby": {
+      "compare": "Porovnat ostatní cíle",
+      "method": "Nejbližší výsledek každého dalšího cíle v tomto uzlu, nejvýše {{minutes}} minut před (−) nebo po (+) chybě u cíle č. {{target}}. Samotný čas příčinu neurčuje.",
+      "completed": "Dokončeno",
+      "missing": "V tomto období není žádný výsledek",
+      "only": "Na tomto uzlu nejsou nastaveny žádné další cíle.",
+      "unavailable": "Porovnání není k dispozici."
+    },
     "not_available": "Momentálně nejsou k dispozici žádné testy",
     "not_available_in_range": "Žádné testy mezi {{from}} a {{to}}",
     "show_all_time": "Zobrazit celou historii",

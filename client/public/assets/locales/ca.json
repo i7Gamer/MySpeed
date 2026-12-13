@@ -311,6 +311,14 @@
     "days_ago_many": "{{days}} dies"
   },
   "test": {
+    "nearby": {
+      "compare": "Compara les altres destinacions",
+      "method": "Resultat més proper de cada altra destinació d’aquest node, fins a {{minutes}} minuts abans (−) o després (+) de la fallada a la destinació núm. {{target}}. Els horaris sols no n’indiquen la causa.",
+      "completed": "Completat",
+      "missing": "Cap resultat en aquest interval",
+      "only": "No hi ha cap altra destinació configurada en aquest node.",
+      "unavailable": "Comparació no disponible."
+    },
     "not_available": "Ara mateix no hi ha cap prova disponible",
     "not_available_in_range": "No hi ha proves entre {{from}} i {{to}}",
     "show_all_time": "Mostra tot l'historial",

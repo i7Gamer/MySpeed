@@ -4,6 +4,7 @@ import * as pauseController from '../controller/pause.js';
 import * as config from '../controller/config.js';
 import * as testTask from '../tasks/speedtest.js';
 import * as targets from '../controller/targets.js';
+import { nearbyTests } from '../controller/nearbyTests.js';
 import * as connectionChanges from '../controller/connectionChanges.js';
 import { isPreviewInstance } from '../util/previewMode.js';
 import password from '../middlewares/password.js';
@@ -633,6 +634,31 @@ const CONNECTIONS_DEMO_MESSAGE = "For privacy reasons, the connection log is not
 
 app.get("/connections", password(false), previewReadOnly.blocking(CONNECTIONS_DEMO_MESSAGE), async (req, res) => {
     res.json(await connectionChanges.listChanges());
+});
+
+// Same read access as the test itself. Only numeric target IDs, recorded
+// times and outcomes leave this route, including for the operator.
+app.get("/:id/nearby", password(true), async (req, res) => {
+    res.set("Cache-Control", "no-store");
+    const id = parseTargetParam(req.params.id);
+    if (!id || Object.keys(req.query).length)
+        return res.status(400).json({message: "Provide a positive test ID only"});
+
+    const controller = new AbortController();
+    const abort = () => controller.abort();
+    res.once("close", abort);
+    try {
+        const result = await nearbyTests(id, MAX_BATCH_TARGETS, controller.signal);
+        if (controller.signal.aborted) return;
+        if (!result) return res.status(404).json({message: "No comparable failed test"});
+        return res.json(result);
+    } catch (error) {
+        if (controller.signal.aborted) return;
+        if (!(error instanceof StatisticsCapacityError)) throw error;
+        return res.status(error.status).json({message: "Comparison unavailable"});
+    } finally {
+        res.off("close", abort);
+    }
 });
 
 app.get("/:id", password(true), async (req, res) => {

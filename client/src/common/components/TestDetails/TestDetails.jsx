@@ -15,8 +15,9 @@ import {
 } from "@/common/utils/FormatUtil";
 import FigureWithUnit from "@/common/components/FigureWithUnit";
 import RouteTable from "./RouteTable";
+import {NearbyTests} from "./NearbyTests";
 import {
-    bufferbloat, bufferbloatColour, connectionChange, getIconBySpeed, gradeForIncrease, isMeasured,
+    bufferbloat, bufferbloatColour, connectionChange, getIconBySpeed, gradeForIncrease, isFailedTest, isMeasured,
     jitterColour, latencyIncrease, measuredLatency, packetLossColour, readableFigure
 } from "@/common/utils/TestUtil";
 import {changeFrom, differenceFromTarget, percentOfTarget, providerBeside, providerName} from "./utils/details";
@@ -186,7 +187,7 @@ export const TestDetails = ({test, previous, previousConnection, className = "",
     // places its own punctuation: French wants a space before the colon and
     // Chinese wants a fullwidth one.
     const reason = describeError(test.error);
-    const errorMessage = reason ?? t("test.unknown_error_detail", {error: test.error});
+    const errorMessage = !test.error ? t("test.unknown_error") : reason ?? t("test.unknown_error_detail", {error: test.error});
 
     const earlier = previous ?? {};
 
@@ -448,13 +449,14 @@ export const TestDetails = ({test, previous, previousConnection, className = "",
 
     return (
         <div className={`test-details ${className}`.trim()}>
-            {test.error ? (
+            {isFailedTest(test) ? (
                 <div className="detail-error">
                     <h3>{t("test.failed")}</h3>
                     <p>{errorMessage}. {t("test.recheck")}</p>
                     {/* The raw CLI output, once, rather than only the friendly
                         translation - it is what an issue report needs. */}
-                    <code className="detail-error-raw">{test.error}</code>
+                    {test.error && <code className="detail-error-raw">{test.error}</code>}
+                    <NearbyTests test={test}/>
                     {/* Outside a grid here, because a failed test has none. The
                         actions keep their own spacing in this branch - see the
                         margin .detail-facts takes back off them in the other. */}

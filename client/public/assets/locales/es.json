@@ -311,6 +311,14 @@
     "days_ago_many": "{{days}} días"
   },
   "test": {
+    "nearby": {
+      "compare": "Comparar otros destinos",
+      "method": "Resultado más cercano de cada otro destino de este nodo, hasta {{minutes}} minutos antes (−) o después (+) del fallo en el destino n.º {{target}}. El momento por sí solo no indica la causa.",
+      "completed": "Completado",
+      "missing": "Sin resultados en este intervalo",
+      "only": "No hay otros destinos configurados en este nodo.",
+      "unavailable": "Comparación no disponible."
+    },
     "not_available": "Actualmente no hay tests disponibles",
     "not_available_in_range": "No hay tests entre {{from}} y {{to}}",
     "show_all_time": "Mostrar todo el historial",

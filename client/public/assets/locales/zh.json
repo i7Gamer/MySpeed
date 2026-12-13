@@ -306,6 +306,14 @@
     "days_ago_other": "{{days}} 天"
   },
   "test": {
+    "nearby": {
+      "compare": "比较其他目标",
+      "method": "显示此节点上其他各目标在目标 #{{target}} 测试失败前（−）后（+）{{minutes}} 分钟内最接近的结果。仅凭时间无法确定原因。",
+      "completed": "已完成",
+      "missing": "该时段内没有结果",
+      "only": "此节点未配置其他目标。",
+      "unavailable": "无法比较。"
+    },
     "not_available": "目前没有任何测试",
     "not_available_in_range": "{{from}} 至 {{to}} 之间没有测速",
     "show_all_time": "显示全部历史",

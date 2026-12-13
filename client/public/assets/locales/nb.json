@@ -306,6 +306,14 @@
     "days_ago_other": "{{days}} dager"
   },
   "test": {
+    "nearby": {
+      "compare": "Sammenlign andre mål",
+      "method": "Nærmeste resultat for hvert annet mål på denne noden, opptil {{minutes}} minutter før (−) eller etter (+) feilen på mål nr. {{target}}. Tidspunktet alene viser ikke årsaken.",
+      "completed": "Fullført",
+      "missing": "Ingen resultater i dette tidsrommet",
+      "only": "Ingen andre mål er satt opp på denne noden.",
+      "unavailable": "Sammenligning er ikke tilgjengelig."
+    },
     "not_available": "Det er for øyeblikket ingen tester tilgjengelig",
     "not_available_in_range": "Ingen tester mellom {{from}} og {{to}}",
     "show_all_time": "Vis hele perioden",

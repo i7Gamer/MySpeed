@@ -334,6 +334,14 @@
     "days_ago_many": "{{days}} dniami"
   },
   "test": {
+    "nearby": {
+      "compare": "Porównaj pozostałe cele",
+      "method": "Najbliższy wynik każdego innego celu w tym węźle, do {{minutes}} minut przed (−) lub po (+) błędzie celu nr {{target}}. Sam czas nie wskazuje przyczyny.",
+      "completed": "Ukończono",
+      "missing": "Brak wyniku w tym okresie",
+      "only": "W tym węźle nie skonfigurowano innych celów.",
+      "unavailable": "Porównanie niedostępne."
+    },
     "not_available": "Obecnie nie ma dostępnych testów",
     "not_available_in_range": "Brak testów między {{from}} a {{to}}",
     "show_all_time": "Pokaż całą historię",

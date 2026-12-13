@@ -306,6 +306,14 @@
     "days_ago_other": "{{days}} dagar"
   },
   "test": {
+    "nearby": {
+      "compare": "Jämför andra mål",
+      "method": "Närmaste resultat för varje annat mål på denna nod, upp till {{minutes}} minuter före (−) eller efter (+) felet på mål nr {{target}}. Tidpunkten ensam visar inte orsaken.",
+      "completed": "Slutfört",
+      "missing": "Inget resultat i detta tidsintervall",
+      "only": "Inga andra mål har ställts in på den här noden.",
+      "unavailable": "Jämförelse är inte tillgänglig."
+    },
     "not_available": "Det finns inga tester just nu",
     "not_available_in_range": "Inga tester mellan {{from}} och {{to}}",
     "show_all_time": "Visa hela perioden",
