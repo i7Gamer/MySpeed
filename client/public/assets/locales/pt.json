@@ -388,6 +388,24 @@
     "interface_unusable": "A interface de rede configurada não tem um endereço utilizável, por isso o teste não foi executado."
   },
   "statistics": {
+    "switch": {
+      "title": "Mudança de fornecedor",
+      "choose": "Selecione primeiro um único destino de teste nas estatísticas.",
+      "date": "Data da mudança",
+      "run": "Comparar",
+      "window": "Até 28 dias completos antes e depois, excluindo o dia da mudança e o dia de hoje.",
+      "before": "Antes",
+      "after": "Depois",
+      "pending": "Ainda não há um dia completo",
+      "method": "Cada combinação comum de dia da semana e hora tem o mesmo peso. As médias não provam que a mudança causou a diferença.",
+      "slots": "Períodos comparáveis",
+      "coverage": "Medições comparadas / válidas",
+      "spread": "Intervalo das diferenças por período",
+      "sparse": "São precisos pelo menos 3 períodos comparáveis.",
+      "unavailable": "Comparação indisponível neste nó.",
+      "large": "Demasiados testes para comparar.",
+      "loading": "A comparar…"
+    },
     "request_errors": {
       "range_too_large": "Esta seleção é demasiado grande. Escolha um período mais curto ou um só destino.",
       "busy": "As estatísticas estão ocupadas. Tente de novo daqui a instantes."

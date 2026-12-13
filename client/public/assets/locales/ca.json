@@ -388,6 +388,24 @@
     "interface_unusable": "La interfície de xarxa configurada no té cap adreça utilitzable, així que la prova no s'ha executat."
   },
   "statistics": {
+    "switch": {
+      "title": "Canvi de proveïdor",
+      "choose": "Tria primer una sola destinació de prova a les estadístiques.",
+      "date": "Data del canvi",
+      "run": "Compara",
+      "window": "Fins a 28 dies sencers abans i després, sense comptar el dia del canvi ni avui.",
+      "before": "Abans",
+      "after": "Després",
+      "pending": "Encara no hi ha cap dia sencer",
+      "method": "Cada franja comuna de dia de la setmana i hora té el mateix pes. Les mitjanes no demostren que el canvi hagi causat la diferència.",
+      "slots": "Franges comparables",
+      "coverage": "Mesures comparades / vàlides",
+      "spread": "Interval de diferències per franja",
+      "sparse": "Calen almenys 3 franges comparables.",
+      "unavailable": "La comparació no està disponible en aquest node.",
+      "large": "Hi ha massa proves per comparar.",
+      "loading": "S’està comparant…"
+    },
     "request_errors": {
       "range_too_large": "Aquesta selecció és massa gran. Trieu un període més curt o una sola destinació.",
       "busy": "Les estadístiques estan ocupades. Torneu-ho a provar d’aquí a poc."

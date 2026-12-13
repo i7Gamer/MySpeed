@@ -382,6 +382,24 @@
     "interface_unusable": "Die eingestellte Netzwerkschnittstelle hat keine nutzbare Adresse, daher lief der Test nicht."
   },
   "statistics": {
+    "switch": {
+      "title": "Anbieterwechsel",
+      "choose": "Wähle in der Statistik zuerst ein einzelnes Testziel aus.",
+      "date": "Wechseldatum",
+      "run": "Vergleichen",
+      "window": "Bis zu 28 volle Tage davor und danach, ohne den Wechseltag und den heutigen Tag.",
+      "before": "Vorher",
+      "after": "Nachher",
+      "pending": "Noch kein voller Tag",
+      "method": "Jede gemeinsame Kombination aus Wochentag und Stunde zählt gleich. Die Mittelwerte belegen nicht, dass der Wechsel die Ursache war.",
+      "slots": "Vergleichbare Zeitfenster",
+      "coverage": "Verglichene / gültige Messwerte",
+      "spread": "Spannweite der Änderungen je Zeitfenster",
+      "sparse": "Mindestens 3 vergleichbare Zeitfenster nötig.",
+      "unavailable": "Vergleich auf diesem Knoten nicht verfügbar.",
+      "large": "Zu viele Tests für den Vergleich.",
+      "loading": "Vergleiche…"
+    },
     "request_errors": {
       "range_too_large": "Diese Auswahl ist zu groß. Wähle einen kürzeren Zeitraum oder ein einzelnes Testziel.",
       "busy": "Die Statistik ist gerade ausgelastet. Versuche es gleich noch einmal."

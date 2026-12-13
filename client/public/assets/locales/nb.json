@@ -382,6 +382,24 @@
     "interface_unusable": "Det valgte nettverksgrensesnittet har ingen brukbar adresse, så testen ble ikke kjørt."
   },
   "statistics": {
+    "switch": {
+      "title": "Bytte av leverandør",
+      "choose": "Velg først ett testmål i statistikken.",
+      "date": "Byttedato",
+      "run": "Sammenlign",
+      "window": "Opptil 28 hele dager før og etter, unntatt byttedagen og i dag.",
+      "before": "Før",
+      "after": "Etter",
+      "pending": "Ingen hele dager ennå",
+      "method": "Hver felles kombinasjon av ukedag og time teller likt. Gjennomsnittene viser ikke at byttet var årsaken til forskjellen.",
+      "slots": "Sammenlignbare tidsrom",
+      "coverage": "Sammenlignede / gyldige målinger",
+      "spread": "Spredning i endringer per tidsrom",
+      "sparse": "Det kreves minst 3 sammenlignbare tidsrom.",
+      "unavailable": "Sammenligning er ikke tilgjengelig på denne noden.",
+      "large": "For mange tester å sammenligne.",
+      "loading": "Sammenligner…"
+    },
     "request_errors": {
       "range_too_large": "Dette valget er for stort. Velg en kortere periode eller bare ett mål.",
       "busy": "Statistikken er opptatt. Prøv igjen om litt."
