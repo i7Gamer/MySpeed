@@ -39,6 +39,16 @@
       border-color: $accent-primary
       background: color-mix(in srgb, $accent-primary 10%, transparent)
 
+// The canvas height limits would clip the disclosure. Let just the
+// expanded grid take its natural height and the modal body scroll.
+.chart-modal-body.modal-body-chart .hourly-chart[data-weekday]
+  min-height: 0
+  max-height: none
+
+  // The close button stays put while the grid scrolls past it.
+  .week-chart
+    margin-right: 2.25rem
+
 .chart-modal-body .hourly-chart
   min-width: 0
 

@@ -143,7 +143,8 @@ const WeekdayHeatmap = ({week, slot, onSelect, preferences}) => {
                 <strong>{days[day]} {labels[hour]}</strong> · {summary(selected)}
             </div>
             {samples.length > 0 && <details>
-                <summary>{t("statistics.hourly.recent")}</summary>
+                {/* Explicit tabIndex includes this native control in the modal's Tab loop. */}
+                <summary tabIndex={0}>{t("statistics.hourly.recent")}</summary>
                 {samples.map(({at, download}, index) => <div className="week-test" key={index}>
                     <time dateTime={new Date(at).toISOString()}>{dates.format(at)}</time>
                     <strong>{speed(download)}</strong>

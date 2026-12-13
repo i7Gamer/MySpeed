@@ -1,6 +1,6 @@
 import ChartWrapper from "@/common/components/ChartWrapper";
 import {useTranslation} from "react-i18next";
-import { useMemo, useContext, memo } from "react";
+import { useMemo, useContext, useEffect, useRef, memo } from "react";
 import { t } from "i18next";
 import { PreferencesContext } from "@/common/contexts/Preferences";
 import { appLocale, convertSpeed, formatHour, getSpeedUnit } from "@/common/utils/FormatUtil";
@@ -121,28 +121,38 @@ const HourlyChart = memo((props) => {
         }
     }), [themeColors, props.hourlyAverages, speedUnit]);
 
-    const {weekdayHours, weekdayCell, onWeekdayCell, onClick} = props;
+    const {weekdayHours, weekdayCell, onWeekdayCell, onClick, expanded} = props;
     const supported = Array.isArray(weekdayHours) && weekdayHours.length === 7 * 24 && !!onWeekdayCell;
     const byDay = supported && Number.isInteger(weekdayCell);
     const title = t("statistics.hourly.title");
 
+    // Changing modes in the dialog replaces the opener on the card. If
+    // the modal's usual focus restore lost its target, use that replacement.
+    const opener = useRef(null);
+    const wasExpanded = useRef(false);
+    useEffect(() => {
+        if (wasExpanded.current && !expanded && document.activeElement === document.body)
+            opener.current?.focus();
+        wasExpanded.current = expanded;
+    }, [expanded]);
+
     return (
         // Named, like the latency chart beside it, so the two-column stage can
         // give the two of them a row each - see pages/Statistics/styles.sass.
-        <div className="chart-container hourly-chart">
+        <div className="chart-container hourly-chart" data-weekday={byDay || undefined}>
             <div className="chart-header">
                 <h3 className="chart-title">{title}</h3>
                 {supported && <button type="button" className="week-toggle" aria-pressed={byDay}
                     onClick={() => onWeekdayCell(byDay ? null : firstSlot(weekdayHours))}>
                     {t("statistics.hourly.weekdays")}
                 </button>}
-                {byDay && onClick && <button type="button" className="week-expand" onClick={onClick}
+                {byDay && onClick && <button type="button" className="week-expand" ref={opener} onClick={onClick}
                     aria-label={t("test.details.show")}>↗</button>}
             </div>
             {byDay ? (
                 <WeekdayHeatmap week={weekdayHours} slot={weekdayCell} onSelect={onWeekdayCell} preferences={preferences}/>
             ) : (
-                <div className="chart-body" {...clickable(onClick)} aria-label={onClick ? title : undefined}>
+                <div className="chart-body" ref={opener} {...clickable(onClick)} aria-label={onClick ? title : undefined}>
                     <ChartWrapper type="bar" data={chartData} options={chartOptions} accessibleName={title} />
                 </div>
             )}

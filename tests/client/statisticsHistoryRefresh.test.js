@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {useContext, useState} from "react";
 import {MemoryRouter, useSearchParams} from "react-router-dom";
 import {Chart} from "chart.js";
-import {act, cleanup, click, createElement, render, settle, window} from "../helpers/renderHarness.js";
+import {act, cleanup, click, createElement, focus, focused, keydown, render, settle, window} from "../helpers/renderHarness.js";
 import {ConfigContext} from "@/common/contexts/Config";
 import {NodeContext} from "@/common/contexts/Node";
 import {PreferencesContext} from "@/common/contexts/Preferences";
@@ -147,6 +147,49 @@ const assertRefreshed = (rig, before) => {
 };
 
 describe("Statistics follows the shared history's actual invalidation events", () => {
+    it("includes expanded weekday readings in the chart dialog's keyboard loop", async () => {
+        const weekdayHours = Array(168).fill(null);
+        weekdayHours[0] = {count: 3, download: 123, samples: [0, 1, 2].map(at => ({at, download: 123}))};
+        const rig = mount({stats: {...POPULATED_STATS, hourlyAverages: [], weekdayHours}});
+        await ready();
+        const card = rig.container.querySelector(".statistic-area > .hourly-chart");
+        click(card.querySelector(".week-toggle"));
+        click(card.querySelector(".week-expand"));
+        const modal = rig.container.querySelector(".chart-modal-content");
+        const summary = modal.querySelector("summary");
+        const close = modal.querySelector(".chart-modal-close");
+        const selected = modal.querySelector('td [tabindex="0"]');
+        // jsdom doesn't perform native Tab navigation. At the selected cell
+        // the focus trap must let the browser advance to the disclosure.
+        focus(selected);
+        keydown(selected, "Tab");
+        assert.ok(focused() === selected);
+        focus(summary);
+        keydown(summary, "Tab");
+        assert.ok(focused() === close);
+        act(() => close.dispatchEvent(new window.KeyboardEvent("keydown", {
+            key: "Tab", shiftKey: true, bubbles: true, cancelable: true
+        })));
+        assert.ok(focused() === summary);
+    });
+
+    it("returns to the current card opener after switching between bars and weekdays in the dialog", async () => {
+        const rig = mount({stats: {...POPULATED_STATS, hourlyAverages: [], weekdayHours: Array(168).fill(null)}});
+        await ready();
+        const card = rig.container.querySelector(".statistic-area > .hourly-chart");
+        for (const [before, after] of [[".chart-body", ".week-expand"], [".week-expand", ".chart-body"]]) {
+            const opener = card.querySelector(before);
+            focus(opener);
+            click(opener);
+            const toggle = rig.container.querySelector(".chart-modal-content .week-toggle");
+            click(toggle);
+            assert.equal(opener.isConnected, false);
+            keydown(toggle, "Escape");
+            await settle();
+            assert.ok(focused() === card.querySelector(after));
+        }
+    });
+
     it("requests one weekday grid in the main payload and drops it while the selected target changes", async () => {
         const payload = download => {
             const weekdayHours = Array(168).fill(null);
