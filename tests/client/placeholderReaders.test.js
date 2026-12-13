@@ -89,6 +89,10 @@ const ALLOWED = new Map([
         pattern: /roundIndexById\(targets, test\.targetId\) : -1/,
         reason: "a chart index for a row outside the drawn window"
     }],
+    ["pages/Statistics/charts/WeekdayHeatmap.jsx", {
+        pattern: /tabIndex=\{slot === key \? 0 : -1\}/,
+        reason: "the weekday grid has a single tab stop; arrow keys move it between cells"
+    }],
     ["pages/Statistics/charts/LatestTestChart/LatestTestChart.jsx", {
         pattern: /roundIndexById\(targets, props\.test\.targetId\) : -1/,
         reason: "the same chart index, for the card that names the newest test's target"

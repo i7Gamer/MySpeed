@@ -469,6 +469,10 @@
     "failed_in_period": "{{failed}} gagal dalam periode ini",
     "failed_in_period_single": "1 gagal dalam periode ini",
     "hourly": {
+      "weekdays": "Per hari dalam seminggu",
+      "thin": "1–2 pengujian",
+      "empty": "Tidak ada pengukuran",
+      "recent": "Pengukuran terbaru (hingga 3)",
       "title": "Kecepatan menurut waktu dalam sehari",
       "sample_count": "Pengujian"
     },

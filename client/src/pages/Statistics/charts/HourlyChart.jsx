@@ -8,6 +8,7 @@ import { chartMotion, tooltipTheme, withAlpha } from "@/pages/Statistics/charts/
 import { useChartTheme } from "@/pages/Statistics/charts/useChartTheme";
 import { clickable } from "@/common/utils/Clickable";
 import "./SpeedChart/styles.sass";
+import WeekdayHeatmap, {firstSlot} from "./WeekdayHeatmap";
 
 // The bars are wide enough that a solid fill would flatten the grid behind
 // them; the border carries the edge at full strength.
@@ -120,16 +121,31 @@ const HourlyChart = memo((props) => {
         }
     }), [themeColors, props.hourlyAverages, speedUnit]);
 
+    const {weekdayHours, weekdayCell, onWeekdayCell, onClick} = props;
+    const supported = Array.isArray(weekdayHours) && weekdayHours.length === 7 * 24 && !!onWeekdayCell;
+    const byDay = supported && Number.isInteger(weekdayCell);
+    const title = t("statistics.hourly.title");
+
     return (
         // Named, like the latency chart beside it, so the two-column stage can
         // give the two of them a row each - see pages/Statistics/styles.sass.
-        <div className="chart-container hourly-chart" {...clickable(props.onClick)}>
+        <div className="chart-container hourly-chart">
             <div className="chart-header">
-                <h3 className="chart-title">{t("statistics.hourly.title")}</h3>
+                <h3 className="chart-title">{title}</h3>
+                {supported && <button type="button" className="week-toggle" aria-pressed={byDay}
+                    onClick={() => onWeekdayCell(byDay ? null : firstSlot(weekdayHours))}>
+                    {t("statistics.hourly.weekdays")}
+                </button>}
+                {byDay && onClick && <button type="button" className="week-expand" onClick={onClick}
+                    aria-label={t("test.details.show")}>↗</button>}
             </div>
-            <div className="chart-body">
-                <ChartWrapper type="bar" data={chartData} options={chartOptions} accessibleName={t("statistics.hourly.title")} />
-            </div>
+            {byDay ? (
+                <WeekdayHeatmap week={weekdayHours} slot={weekdayCell} onSelect={onWeekdayCell} preferences={preferences}/>
+            ) : (
+                <div className="chart-body" {...clickable(onClick)} aria-label={onClick ? title : undefined}>
+                    <ChartWrapper type="bar" data={chartData} options={chartOptions} accessibleName={title} />
+                </div>
+            )}
         </div>
     );
 });

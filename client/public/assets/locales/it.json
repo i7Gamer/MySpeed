@@ -475,6 +475,10 @@
     "failed_in_period": "{{failed}} non riusciti in questo periodo",
     "failed_in_period_single": "1 non riuscito in questo periodo",
     "hourly": {
+      "weekdays": "Per giorno della settimana",
+      "thin": "1 o 2 test",
+      "empty": "Nessuna misurazione",
+      "recent": "Ultime misurazioni (fino a 3)",
       "title": "Velocità per ora del giorno",
       "sample_count": "Test"
     },

@@ -469,6 +469,10 @@
     "failed_in_period": "이 기간에 {{failed}}개 실패",
     "failed_in_period_single": "이 기간에 1개 실패",
     "hourly": {
+      "weekdays": "요일별",
+      "thin": "테스트 1~2회",
+      "empty": "측정값 없음",
+      "recent": "최근 측정값 (최대 3개)",
       "title": "시간대별 속도",
       "sample_count": "테스트"
     },

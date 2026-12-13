@@ -1,0 +1,153 @@
+@use "@/common/styles/colors" as *
+@use "@/common/styles/focus" as *
+
+.hourly-chart
+  cursor: default
+
+  .chart-header
+    gap: 0.5rem
+    flex-wrap: wrap
+
+  .chart-title
+    flex: 1 1 10rem
+    overflow-wrap: anywhere
+
+  .chart-body[role="button"]
+    cursor: pointer
+    @include focus-ring(-3px)
+
+  button
+    font: inherit
+    color: $white
+    background: none
+    border: 1px solid $light-gray
+    cursor: pointer
+    border-radius: 0.5rem
+    @include focus-ring
+
+  .week-toggle, .week-expand, .week-bands button
+    padding: 0.4rem 0.6rem
+    font-size: 0.85rem
+    font-weight: 600
+    overflow-wrap: anywhere
+
+    &:hover
+      border-color: $accent-primary
+
+    &[aria-pressed="true"]
+      color: $accent-secondary
+      border-color: $accent-primary
+      background: color-mix(in srgb, $accent-primary 10%, transparent)
+
+.chart-modal-body .hourly-chart
+  min-width: 0
+
+  .chart-header
+    padding-right: 3rem
+
+.week-chart
+  margin: 0 1rem 1rem
+  color: $subtext
+  font-size: 0.82rem
+  font-variant-numeric: tabular-nums
+  overflow-wrap: anywhere
+
+  strong
+    color: $white
+
+  .week-scale, .week-scale span, .week-test, .week-bands
+    display: flex
+    gap: 0.4rem
+    align-items: center
+    flex-wrap: wrap
+
+  .week-scale, .week-bands
+    margin-bottom: 0.5rem
+
+  .week-scale
+    column-gap: 0.8rem
+
+  .week-bands button
+    flex: 1 1 0
+    min-width: 0
+    padding-inline: 0.2rem
+
+  .week-scale i
+    display: inline-block
+    width: 0.75rem
+    height: 0.75rem
+    border-radius: 0.2rem
+
+    &.week-ramp
+      width: 2rem
+      background: linear-gradient(to right, color-mix(in srgb, var(--chart-download) 25%, $light-gray), var(--chart-download))
+
+  table
+    width: 100%
+    table-layout: fixed
+    border-spacing: 0.2rem
+
+  th, td
+    padding: 0
+
+  th
+    font-weight: 500
+    text-align: center
+
+    &:first-child
+      width: 2.6rem
+      text-align: left
+
+  td button
+    width: 100%
+    height: 1.55rem
+    display: block
+    border: 0
+    border-radius: 0.25rem
+    padding: 0
+
+    &:hover
+      box-shadow: inset 0 0 0 1px $white
+
+  td[aria-selected="true"] button
+    box-shadow: inset 0 0 0 2px $white
+
+  .week-empty
+    background: $light-gray
+
+  .week-thin
+    background: repeating-linear-gradient(135deg, $light-gray 0 4px, $subtext 4px 5px)
+
+  .week-filled
+    background: var(--chart-download)
+    background: color-mix(in srgb, var(--chart-download) var(--intensity), $light-gray)
+
+  .week-reading
+    margin-top: 0.5rem
+    line-height: 1.5
+    text-wrap: balance
+
+  summary
+    cursor: pointer
+    color: $accent-secondary
+    padding: 0.4rem 0
+    @include focus-ring
+
+  .week-test
+    justify-content: space-between
+    padding-block: 0.2rem
+
+@media (min-width: 768px)
+  .chart-modal-body .week-chart
+    td button
+      height: clamp(1.75rem, 6vh, 4rem)
+
+    .week-scale, .week-reading, .week-test, summary
+      font-size: 1rem
+
+@media (max-width: 500px)
+  .week-chart
+    margin-inline: 0.25rem
+
+  .hourly-chart .chart-header
+    padding-inline: 0.25rem

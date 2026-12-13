@@ -469,6 +469,10 @@
     "failed_in_period": "此期间有 {{failed}} 次失败",
     "failed_in_period_single": "此期间有 1 次失败",
     "hourly": {
+      "weekdays": "按星期",
+      "thin": "1 至 2 次测试",
+      "empty": "无测量值",
+      "recent": "最近的测量值（最多 3 条）",
       "title": "分时段速度",
       "sample_count": "测速"
     },

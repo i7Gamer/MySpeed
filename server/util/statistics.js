@@ -1,5 +1,5 @@
 import { mapFixed, mapRounded } from './helpers.js';
-import { localHourAt, serverZone, zoneFromOffset } from './timezone.js';
+import { localWallClock, serverZone, zoneFromOffset } from './timezone.js';
 import { isFailedTest, measuredPing, usableFigure } from './testOutcome.js';
 import { metricValue } from './metricValue.js';
 import { targetMetOver } from './targetLimits.js';
@@ -495,7 +495,22 @@ const add = (running, value) => {
 const meanOrNull = (running, transform = round) =>
     running.count > 0 ? transform(running.total / running.count) : null;
 
-const buildHourlyAverages = (columns, zone) => {
+// Sunday = 0, then 24 slots per day. Keep three row indices, not all of a
+// busy hour's rows. Neither insertion order nor chart downsampling decides
+// which readings a reader sees on opening the cell.
+const RECENT_PER_SLOT = 3;
+const addToWeek = (week, slot, columns, index, download) => {
+    const cell = week[slot] ??= {...tally(), recent: []};
+    add(cell, download);
+    const {recent} = cell;
+    let at = 0;
+    while (at < recent.length && columns.instant[recent[at]] >= columns.instant[index]) at++;
+    if (at === RECENT_PER_SLOT) return;
+    if (recent.length === RECENT_PER_SLOT) recent.pop();
+    recent.splice(at, 0, index);
+};
+
+const buildHourlyAverages = (columns, zone, week) => {
     const buckets = Array.from({length: HOURS_PER_DAY},
         () => ({download: tally(), upload: tally(), ping: tally(), jitter: tally()}));
 
@@ -503,12 +518,20 @@ const buildHourlyAverages = (columns, zone) => {
     for (let index = 0; index < columns.length; index++) {
         if (columns.failed[index] === FAILED || Number.isNaN(columns.instant[index])) continue;
 
-        const bucket = buckets[localHourAt(zone, new Date(columns.instant[index]))];
+        // One conversion per row on the viewer's clock. Both occurrences of
+        // a repeated fall-back hour belong together; a spring gap stays empty.
+        const wall = localWallClock(zone, new Date(columns.instant[index]));
+        const hour = wall.getUTCHours();
+        const bucket = buckets[hour];
         // Readable at the door, so the count reported beside the hour's figure
         // counts what the figure used, rather than presenting one readable row
         // as an average backed by ten. The ping refuses the fabricated zero and
         // the jitter an imported -1 placeholder, as their readers do.
-        add(bucket.download, readingOrNull(columns.download[index]));
+        const download = readingOrNull(columns.download[index]);
+        add(bucket.download, download);
+        // new Date(null) also yields the epoch, but it isn't a dated sample.
+        if (week && download !== null && (columns.instant[index] !== 0 || columns.createdAt(index) != null))
+            addToWeek(week, wall.getUTCDay() * HOURS_PER_DAY + hour, columns, index, download);
         add(bucket.upload, readingOrNull(columns.upload[index]));
         add(bucket.ping, readingOrNull(columns.ping[index]));
         add(bucket.jitter, readingOrNull(columns.jitter[index]));
@@ -830,6 +853,7 @@ export const buildStatistics = (entries, range, options = {}) =>
  *                the constants above allow,
  *                {limitsFor} (targetId) => the optimal values a row of that
  *                target is graded against, for the target-met count,
+ *                {weekdayHours} include download by local weekday and hour,
  *                {redactErrors} true for a reader who is not the operator
  */
 export const statisticsOver = (columns, {from, to}, options = {}) => {
@@ -848,6 +872,8 @@ export const statisticsOver = (columns, {from, to}, options = {}) => {
 
     const pings = columns.successReadings("ping");
     const jitters = columns.successReadings("jitter");
+    const week = options.weekdayHours === true ? Array(7 * HOURS_PER_DAY).fill(null) : null;
+    const hourlyAverages = buildHourlyAverages(columns, bucketZone, week);
 
     return {
         tests: {
@@ -887,7 +913,14 @@ export const statisticsOver = (columns, {from, to}, options = {}) => {
         // lets the client tell "too old to send a count" apart from "this
         // point has none".
         failedCounts: series.failedCounts,
-        hourlyAverages: buildHourlyAverages(columns, bucketZone),
+        hourlyAverages,
+        ...(week && {
+            weekdayHours: week.map(cell => cell && ({
+                download: meanOrNull(cell),
+                count: cell.count,
+                samples: cell.recent.map(index => ({at: columns.instant[index], download: columns.download[index]}))
+            }))
+        }),
         consistency: {
             download: consistencyScore(columns.successReadings("download")),
             upload: consistencyScore(columns.successReadings("upload")),

@@ -147,6 +147,34 @@ const assertRefreshed = (rig, before) => {
 };
 
 describe("Statistics follows the shared history's actual invalidation events", () => {
+    it("requests one weekday grid in the main payload and drops it while the selected target changes", async () => {
+        const payload = download => {
+            const weekdayHours = Array(168).fill(null);
+            weekdayHours[0] = {count: 1, download, samples: [{at: 0, download}]};
+            return {...POPULATED_STATS, weekdayHours};
+        };
+        const rig = mount({stats: payload(123)});
+        await ready();
+        assert.equal(rig.ofKind("main")[0].url.searchParams.get("weekdayHours"), "1");
+        assert.equal(rig.ofKind("comparison")[0].url.searchParams.has("weekdayHours"), false);
+        const before = rig.requests.length;
+        click(rig.container.querySelector(".week-toggle"));
+        await settle();
+        assert.match(rig.container.querySelector(".week-reading").textContent, /123 Mbps/);
+        assert.equal(rig.requests.length, before, "switching charts must not trigger another request");
+
+        rig.holdKind("main");
+        act(() => rig.controls.setTarget(2));
+        await settle();
+        assert.equal(rig.container.querySelector(".week-chart"), null);
+        const request = rig.ofKind("main").at(-1);
+        assert.equal(request.url.searchParams.get("target"), "2");
+        request.answer(payload(456));
+        await settle();
+        assert.match(rig.container.querySelector(".week-reading").textContent, /456 Mbps/);
+        assert.doesNotMatch(rig.container.querySelector(".week-chart").textContent, /123 Mbps/);
+    });
+
     it("shows a same-target recent result while its aggregate refresh is pending", async () => {
         const test = {id: 1, targetId: 1, download: 111, upload: 22, ping: 3};
         const rig = mount({selectedTarget: 1, stats: POPULATED_STATS, recent: [test]});

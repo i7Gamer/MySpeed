@@ -469,6 +469,10 @@
     "failed_in_period": "{{failed}} mislyktes i denne perioden",
     "failed_in_period_single": "1 mislyktes i denne perioden",
     "hourly": {
+      "weekdays": "Etter ukedag",
+      "thin": "1–2 tester",
+      "empty": "Ingen målinger",
+      "recent": "Siste målinger (opptil 3)",
       "title": "Hastighet etter tid på døgnet",
       "sample_count": "Tester"
     },

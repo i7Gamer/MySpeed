@@ -469,6 +469,10 @@
     "failed_in_period": "{{failed}} failed in this period",
     "failed_in_period_single": "1 failed in this period",
     "hourly": {
+      "weekdays": "By weekday",
+      "thin": "1–2 tests",
+      "empty": "No readings",
+      "recent": "Latest readings (up to 3)",
       "title": "Speed by Time of Day",
       "sample_count": "Tests"
     },

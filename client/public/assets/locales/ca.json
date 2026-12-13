@@ -475,6 +475,10 @@
     "failed_in_period": "{{failed}} amb error en aquest període",
     "failed_in_period_single": "1 amb error en aquest període",
     "hourly": {
+      "weekdays": "Per dia de la setmana",
+      "thin": "1–2 proves",
+      "empty": "Sense mesures",
+      "recent": "Darreres mesures (fins a 3)",
       "title": "Velocitat per hora del dia",
       "sample_count": "Proves"
     },

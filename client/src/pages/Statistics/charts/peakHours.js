@@ -15,7 +15,7 @@ import {readableFigure} from "@/common/utils/TestUtil";
 // An hour averaged over one or two tests is an anecdote: a single slow run
 // becomes "your line collapses at 3am". Three is the floor for an hour to count
 // as measured at all.
-const MIN_HOUR_SAMPLES = 3;
+export const MIN_HOUR_SAMPLES = 3;
 
 // And a comparison needs more than two hours to be about the day rather than
 // about the two moments that happened to be sampled.

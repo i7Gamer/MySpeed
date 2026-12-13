@@ -487,6 +487,10 @@
     "failed_in_period": "{{failed}} teipthe sa tréimhse seo",
     "failed_in_period_single": "1 teipthe sa tréimhse seo",
     "hourly": {
+      "weekdays": "De réir lá na seachtaine",
+      "thin": "1–2 thástáil",
+      "empty": "Gan tomhais",
+      "recent": "Tomhais is déanaí (suas le 3)",
       "title": "Luas de réir Am an Lae",
       "sample_count": "Tástálacha"
     },

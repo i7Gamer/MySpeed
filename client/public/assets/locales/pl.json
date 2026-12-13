@@ -499,6 +499,10 @@
     "failed_in_period": "{{failed}} nieudanych w tym okresie",
     "failed_in_period_single": "1 nieudany w tym okresie",
     "hourly": {
+      "weekdays": "Według dnia tygodnia",
+      "thin": "1–2 testy",
+      "empty": "Brak pomiarów",
+      "recent": "Ostatnie pomiary (do 3)",
       "title": "Prędkość w zależności od pory dnia",
       "sample_count": "Testy"
     },
