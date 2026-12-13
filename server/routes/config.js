@@ -4,8 +4,17 @@ import password from '../middlewares/password.js';
 import previewReadOnly from '../middlewares/previewReadOnly.js';
 import { isUntrustedReader } from '../util/untrustedReader.js';
 import { isPreviewInstance } from '../util/previewMode.js';
+import { previewSchedule } from '../controller/schedulePreview.js';
 
 const app = express.Router();
+
+// Operator-only, like the schedule editor. POST keeps draft rules out of
+// URLs and intermediary caches. No writes, timer changes or test starts.
+app.post("/schedulePreview", password(false), previewReadOnly, async (req, res) => {
+    const preview = await previewSchedule(req.body?.cron, () => res.destroyed);
+    if (!res.destroyed)
+        res.status(preview.state === "busy" ? 503 : 200).set("Cache-Control", "no-store").json(preview);
+});
 
 /**
  * What a caller who is not the operator is not told about the instance.
