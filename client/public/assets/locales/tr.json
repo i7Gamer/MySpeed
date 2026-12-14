@@ -326,6 +326,14 @@
     "days_ago_other": "{{days}} gün"
   },
   "test": {
+    "nearby": {
+      "compare": "Diğer hedefleri karşılaştır",
+      "method": "Bu düğümde #{{target}} hedefindeki hatadan önceki (−) veya sonraki (+) {{minutes}} dakika içinde diğer her hedefin en yakın sonucu. Zamanlama tek başına nedeni göstermez.",
+      "completed": "Tamamlandı",
+      "missing": "Bu aralıkta sonuç yok",
+      "only": "Bu düğümde başka hedef yapılandırılmamış.",
+      "unavailable": "Karşılaştırma kullanılamıyor."
+    },
     "not_available": "Şu anda kullanılabilir test yok",
     "not_available_in_range": "{{from}} ile {{to}} arasında test yok",
     "show_all_time": "Tüm geçmişi göster",

@@ -331,6 +331,14 @@
     "days_ago_many": "{{days}} jours"
   },
   "test": {
+    "nearby": {
+      "compare": "Comparer les autres cibles",
+      "method": "Résultat le plus proche pour chaque autre cible de ce nœud, dans les {{minutes}} minutes avant (−) ou après (+) l’échec sur la cible nº {{target}}. Les horaires seuls ne révèlent pas la cause.",
+      "completed": "Terminé",
+      "missing": "Aucun résultat sur cette période",
+      "only": "Aucune autre cible n’est configurée sur ce nœud.",
+      "unavailable": "Comparaison indisponible."
+    },
     "not_available": "Il n'y a actuellement aucun test disponible",
     "not_available_in_range": "Aucun test entre {{from}} et {{to}}",
     "show_all_time": "Afficher tout l'historique",

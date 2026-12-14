@@ -326,6 +326,14 @@
     "days_ago_other": "{{days}} days"
   },
   "test": {
+    "nearby": {
+      "compare": "Compare other targets",
+      "method": "Closest result on this node for each other target, within {{minutes}} minutes before (−) or after (+) the failure on #{{target}}. Timing alone does not identify the cause.",
+      "completed": "Completed",
+      "missing": "No result in this window",
+      "only": "No other target is configured on this node.",
+      "unavailable": "Comparison unavailable."
+    },
     "not_available": "There are currently no tests available",
     "not_available_in_range": "No tests between {{from}} and {{to}}",
     "show_all_time": "Show all time",

@@ -326,6 +326,14 @@
     "days_ago_other": "{{days}} 日"
   },
   "test": {
+    "nearby": {
+      "compare": "他の測定先と比較",
+      "method": "このノードで測定先 #{{target}} のテストが失敗した時刻から前（−）後（+）{{minutes}} 分以内に記録された、他の各測定先の最も近い結果です。時刻だけでは原因は分かりません。",
+      "completed": "完了",
+      "missing": "この時間帯の結果なし",
+      "only": "このノードに他の測定先は設定されていません。",
+      "unavailable": "比較できません。"
+    },
     "not_available": "現在、利用できるテストはありません",
     "not_available_in_range": "{{from}} から {{to}} の間にテストはありません",
     "show_all_time": "全期間を表示",
