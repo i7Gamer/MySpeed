@@ -1,4 +1,6 @@
 import express from 'express';
+import { rateLimit } from 'express-rate-limit';
+import { routeLimitOptions } from '../middlewares/rateLimit.js';
 import * as tests from '../controller/speedtests.js';
 import * as pauseController from '../controller/pause.js';
 import * as config from '../controller/config.js';
@@ -636,9 +638,13 @@ app.get("/connections", password(false), previewReadOnly.blocking(CONNECTIONS_DE
     res.json(await connectionChanges.listChanges());
 });
 
+// One interactive comparison per second sustained, independently of the
+// statistics page. Charge before authentication, across all test IDs.
+const nearbyLimit = rateLimit(routeLimitOptions(60));
+
 // Same read access as the test itself. Only numeric target IDs, recorded
 // times and outcomes leave this route, including for the operator.
-app.get("/:id/nearby", password(true), async (req, res) => {
+app.get("/:id/nearby", nearbyLimit, password(true), async (req, res) => {
     res.set("Cache-Control", "no-store");
     const id = parseTargetParam(req.params.id);
     if (!id || Object.keys(req.query).length)

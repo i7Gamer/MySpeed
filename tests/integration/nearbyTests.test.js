@@ -89,6 +89,25 @@ describe("GET /speedtests/:id/nearby", () => {
         assert.equal((await read()).status, 200);
     });
 
+    it("limits comparisons across test IDs before authentication without metering ordinary detail reads", async () => {
+        await setConfig(server.config, "password", "Nearby1!test");
+        try {
+            for (let id = 1; id <= 60; id++)
+                assert.equal((await read(id)).status, 401);
+            const denied = await read(61);
+            assert.equal(denied.status, 429);
+            assert.equal(denied.headers.get("cache-control"), "no-store");
+            const retry = Number(denied.headers.get("retry-after"));
+            assert.ok(retry > 0 && retry <= 60);
+            assert.equal((await api(server.baseUrl, "/speedtests/1/nearby", {method: "HEAD"})).status, 429);
+            assert.equal((await api(server.baseUrl, "/speedtests/1")).status, 401);
+            server.resetRateLimits();
+            assert.equal((await read()).status, 401);
+        } finally {
+            await setConfig(server.config, "password", "none");
+        }
+    });
+
     it("uses the history read gate, and even a viewer sees no extra details", async () => {
         await seed([{id: 2, targetId: second.id, created: time(1), error: "secret.internal 192.0.2.1"}]);
         const visitor = {"x-forwarded-for": "203.0.113.5"};

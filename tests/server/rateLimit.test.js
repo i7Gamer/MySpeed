@@ -1,6 +1,6 @@
 import { describe, it, beforeEach } from "node:test";
 import assert from "node:assert/strict";
-import { createRateLimit, MAX_TRACKED_CLIENTS } from "../../server/middlewares/rateLimit.js";
+import { createRateLimit, MAX_TRACKED_CLIENTS, routeLimitOptions, resetRouteLimits } from "../../server/middlewares/rateLimit.js";
 
 const requestFrom = (ip) => ({ip, socket: {remoteAddress: ip}, headers: {}});
 
@@ -204,5 +204,28 @@ describe("createRateLimit", () => {
 
         const second = call(custom, requestFrom("1.1.1.1"));
         assert.equal(second.res.sent.body.message, "slow down");
+    });
+});
+
+describe("route-specific request limits", () => {
+    it("shares client identity but not quotas, and resets bounded counters without a timer", () => {
+        const {store, keyGenerator} = routeLimitOptions(60);
+        const other = routeLimitOptions(60).store;
+        const key = keyGenerator(requestFrom("2001:db8:1:2::1"));
+        assert.equal(keyGenerator(requestFrom("2001:db8:1:2::2")), key);
+        assert.notEqual(keyGenerator(requestFrom("2001:db8:1:3::1")), key);
+
+        const first = store.increment(key);
+        assert.equal(first.totalHits, 1);
+        assert.deepEqual(store.increment(key), {totalHits: 2, resetTime: first.resetTime});
+        assert.equal(other.increment(key).totalHits, 1);
+        store.decrement(key);
+        assert.equal(store.increment(key).totalHits, 2);
+        store.resetKey(key);
+        assert.equal(store.increment(key).totalHits, 1);
+        for (let i = 0; i < MAX_TRACKED_CLIENTS; i++) store.increment(String(i));
+        assert.equal(store.increment(key).totalHits, 1);
+        resetRouteLimits();
+        assert.equal(other.increment(key).totalHits, 1);
     });
 });
