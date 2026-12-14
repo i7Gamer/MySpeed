@@ -132,3 +132,65 @@
 
   .frequency-toggle-knob
     transform: translateX(18px)
+
+.frequency-dialog
+  min-width: 0
+
+  .frequency-custom-input .dialog-input, .frequency-option-text
+    min-width: 0
+
+  .frequency-content
+    overflow-wrap: anywhere
+
+.schedule-preview
+  margin-top: 0.875rem
+  padding: 0.875rem
+  background: $darker-gray
+  border: 1px solid $light-gray
+  border-radius: 0.75rem
+  color: $subtext
+  font-size: $dialog-hint
+  line-height: 1.4
+  user-select: text
+
+  h3, li
+    display: flex
+    align-items: baseline
+    justify-content: space-between
+    flex-wrap: wrap
+    gap: 0 0.5rem
+
+  h3
+    font-size: $dialog-body
+    margin: 0
+
+    span
+      font-size: $dialog-hint
+      font-weight: 400
+
+    strong
+      color: $accent-primary
+
+  h3:not(:first-child)
+    border-top: 1px solid $light-gray
+    margin-top: 0.75rem
+    padding-top: 0.75rem
+
+  ol
+    list-style: none
+    padding: 0
+    margin: 0.5rem 0 0
+    font-variant-numeric: tabular-nums
+
+  li
+    padding: 0.1rem 0
+
+  time
+    font-weight: 600
+
+  p
+    font-size: $dialog-hint
+    margin: 0
+
+  p:not(:first-child), button
+    margin-top: 0.5rem
