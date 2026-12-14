@@ -200,3 +200,24 @@ it("does not preview operator data on a demo or for read-only visitors", async (
         await setConfig(server.config, "passwordLevel", "none");
     }
 });
+
+it("limits previews before authentication without throttling other settings", async () => {
+    // Cheap invalid drafts spend the same quota as full estimates.
+    for (let request = 0; request < 60; request++)
+        assert.equal((await post("")).status, 200);
+    assert.equal((await api(server.baseUrl, "/config/quietHours")).status, 200);
+
+    try {
+        await setConfig(server.config, "password", "SchedulePreviewFixture1!");
+        const {status, body, headers} = await post(hourly);
+        assert.equal(status, 429);
+        assert.match(body.message, /too many requests/i);
+        const retry = Number(headers.get("retry-after"));
+        assert.ok(retry > 0 && retry <= 60);
+
+        server.resetRateLimits();
+        assert.equal((await post(hourly)).status, 401);
+    } finally {
+        await setConfig(server.config, "password", "none");
+    }
+});

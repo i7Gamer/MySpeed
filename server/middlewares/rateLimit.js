@@ -3,11 +3,8 @@ import { clientKey } from '../util/clientKey.js';
 /**
  * A fixed-window per-client request limiter.
  *
- * Hand-rolled rather than pulled from npm on purpose: the project pins its
- * dependencies through bun.lock, and the whole limiter is smaller than the
- * lockfile churn adding one would cost. It follows the shape of the bcrypt
- * throttle in middlewares/password.js, which solves the same problem one layer
- * further in.
+ * The application-wide limits and route-specific Express stores share the
+ * same client identity, bounded eviction policy and clock semantics.
  *
  * The window is fixed, not sliding, so a caller can burst up to 2x `limit`
  * across a window boundary. That is an accepted trade for O(1) memory per
@@ -20,16 +17,9 @@ const MS_PER_SECOND = 1000;
 
 const DEFAULT_MESSAGE = "Too many requests. Please slow down and try again later";
 
-// `maxClients` and `now` are injected by the tests: the eviction policy is only
-// observable at the cap, and a fixed window can only be stepped over with a
-// clock. Both default to the real thing.
-export const createRateLimit = ({limit, windowMs = DEFAULT_WINDOW_MS, message = DEFAULT_MESSAGE,
-    maxClients = MAX_TRACKED_CLIENTS, now: clock = Date.now}) => {
+const fixedWindow = (windowMs, maxClients) => {
     const hits = new Map();
-
-    const middleware = (req, res, next) => {
-        const key = clientKey(req);
-        const now = clock();
+    const hit = (key, now) => {
         const entry = hits.get(key);
 
         if (entry === undefined || now >= entry.resetAt) {
@@ -56,13 +46,30 @@ export const createRateLimit = ({limit, windowMs = DEFAULT_WINDOW_MS, message = 
             // attacker a way to wipe everyone else's counter by rotating IPs.
             if (hits.size >= maxClients) hits.delete(hits.keys().next().value);
 
-            hits.set(key, {count: 1, resetAt: now + windowMs});
-            return next();
+            const first = {count: 1, resetAt: now + windowMs};
+            hits.set(key, first);
+            return first;
         }
 
         entry.count += 1;
+        return entry;
+    };
 
-        if (entry.count > limit) {
+    return {hit, hits};
+};
+
+// `maxClients` and `now` are injected by the tests: the eviction policy is only
+// observable at the cap, and a fixed window can only be stepped over with a
+// clock. Both default to the real thing.
+export const createRateLimit = ({limit, windowMs = DEFAULT_WINDOW_MS, message = DEFAULT_MESSAGE,
+    maxClients = MAX_TRACKED_CLIENTS, now: clock = Date.now}) => {
+    const {hit, hits} = fixedWindow(windowMs, maxClients);
+
+    const middleware = (req, res, next) => {
+        const now = clock();
+        const entry = hit(clientKey(req), now);
+        // The first request always opens the window, even for a zero limit.
+        if (entry.count > 1 && entry.count > limit) {
             res.setHeader("Retry-After", String(Math.ceil((entry.resetAt - now) / MS_PER_SECOND)));
             return res.status(429).json({message});
         }
@@ -74,4 +81,32 @@ export const createRateLimit = ({limit, windowMs = DEFAULT_WINDOW_MS, message = 
     middleware.reset = () => hits.clear();
 
     return middleware;
+};
+
+// Each route gets its own bounded store. Unlike an interval-based store this
+// needs no background timer, and the test harness can reset it between cases.
+const routeStores = [];
+export const resetRouteLimits = () => routeStores.forEach(store => store.resetAll());
+
+export const routeLimitOptions = limit => {
+    const {hit, hits} = fixedWindow(DEFAULT_WINDOW_MS, MAX_TRACKED_CLIENTS);
+    const store = {
+        localKeys: true,
+        increment(key) {
+            const {count, resetAt} = hit(key, Date.now());
+            return {totalHits: count, resetTime: new Date(resetAt)};
+        },
+        decrement(key) {
+            const entry = hits.get(key);
+            if (entry && entry.count > 0) entry.count--;
+        },
+        resetKey(key) { hits.delete(key); },
+        resetAll() { hits.clear(); }
+    };
+    routeStores.push(store);
+    return {
+        limit, windowMs: DEFAULT_WINDOW_MS, keyGenerator: clientKey, store,
+        legacyHeaders: false, standardHeaders: "draft-6",
+        handler: (_req, res) => res.status(429).set("Cache-Control", "no-store").json({message: DEFAULT_MESSAGE})
+    };
 };
