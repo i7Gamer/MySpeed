@@ -15,6 +15,10 @@ import {useSyncOnOpen} from "@/common/hooks/useSyncOnOpen";
 import {clickable} from "@/common/utils/Clickable";
 import {firstRunOutsideWindow, usableZone} from "@/common/components/PauseDialog/quietHoursWindow";
 import {CRON_PRESETS, DEFAULT_CRON, frequencyStateFrom} from "./frequencyState";
+import {NodeContext} from "@/common/contexts/Node";
+import {TargetsContext} from "@/common/contexts/Targets";
+import {StatusContext} from "@/common/contexts/Status";
+import {SchedulePreview} from "./SchedulePreview";
 import "./styles.sass";
 
 // The choices live in frequencyState.js, importable by tests; the icons are
@@ -37,6 +41,7 @@ const PRESETS = CRON_PRESETS.map((preset) => ({...preset, icon: PRESET_ICONS[pre
  * out of that is the quiet hours dialog rather than this one.
  */
 const isCronValid = (cron) => {
+    if (typeof cron !== "string" || cron.length > 255 || cron.trim().split(/\s+/).length !== 5) return false;
     try {
         CronExpressionParser.parse(cron).next();
         return true;
@@ -78,6 +83,9 @@ const getNextRunDate = (cron, quietStart, quietEnd, timezone) => {
 
 export const FrequencyDialog = ({open, onClose}) => {
     const [config, reloadConfig] = useContext(ConfigContext);
+    const node = useContext(NodeContext)[2] ?? readStored("currentNode") ?? null;
+    const {targets} = useContext(TargetsContext);
+    const paused = useContext(StatusContext)[0]?.paused;
     const updateToast = useContext(ToastNotificationContext);
     const [preferences] = useContext(PreferencesContext);
 
@@ -92,9 +100,13 @@ export const FrequencyDialog = ({open, onClose}) => {
     const [scheduleOffset, setScheduleOffset] = useState(false);
     const [showAdvanced, setShowAdvanced] = useState(false);
     const [saving, setSaving] = useState(false);
+    const [completed, setCompleted] = useState(false);
+    const [review, setReview] = useState(null);
 
     useSyncOnOpen(open, () => {
         const state = frequencyStateFrom(config);
+        setReview(null);
+        setCompleted(false);
         setSelected(state.selected);
         setCustomCron(state.customCron);
         setScheduleOffset(state.scheduleOffset);
@@ -102,19 +114,23 @@ export const FrequencyDialog = ({open, onClose}) => {
     });
 
     const handlePresetClick = (preset) => {
+        if (saving) return;
+        setReview(null);
         setSelected(preset.id);
         setCustomCron(preset.cron);
     };
 
-    const toggleScheduleOffset = () => setScheduleOffset(!scheduleOffset);
+    const toggleScheduleOffset = () => !saving && setScheduleOffset(!scheduleOffset);
 
     const handleSave = async (close) => {
+        if (saveBlocked) return;
         const cronValue = selected === "custom" ? customCron : PRESETS.find(p => p.id === selected)?.cron;
         if (!cronValue || !isCronValid(cronValue)) return;
 
         // A selection change while the cron response is pending must not
         // send its offset to another instance. Null explicitly means local.
-        const options = {node: readStored("currentNode") ?? null};
+        const options = {node};
+        setReview(null);
         setSaving(true);
         try {
             const cron = await request("/config/cron", "PATCH", {value: cronValue}, {}, options);
@@ -128,6 +144,9 @@ export const FrequencyDialog = ({open, onClose}) => {
 
             if (schedulePending) updateToast(t("update.frequency_schedule_pending"), "orange", faExclamationTriangle);
             else updateToast(t("dropdown.changes_applied"), "green", faCheck);
+            // The closing animation leaves the dialog mounted for another
+            // render. Do not start a fresh preview of the saved draft.
+            setCompleted(true);
             close();
         } catch (e) {
             updateToast(e instanceof RequestError ? e.message : t("dropdown.changes_unsaved"), "red");
@@ -141,21 +160,18 @@ export const FrequencyDialog = ({open, onClose}) => {
 
     const isCustomValid = selected !== "custom" || isCronValid(customCron);
 
-    // The window comes out of the same /config payload the schedule does. View
-    // mode withholds both, and withholds this dialog with them - it is reached
-    // from an operator-only entry in the dropdown - so anyone who can see the
-    // preview can see what shapes it.
-    //
-    // Memoized, and skipped outright while closed: this dialog stays mounted
-    // under the dropdown, which re-renders with every status poll, and a window
-    // that swallows the schedule makes each evaluation walk up to
-    // MAX_QUIET_OCCURRENCES occurrences. Going stale across an occurrence while
-    // the dialog sits open is the cheaper wrong.
-    const nextRunDate = useMemo(
-        () => open ? getNextRunDate(customCron, config.quietHoursStart, config.quietHoursEnd,
-            config.timezone) : null,
-        [open, customCron, config.quietHoursStart, config.quietHoursEnd, config.timezone]);
-    const nextRun = nextRunDate ? formatDateTime(nextRunDate, preferences) : null;
+    const forecastKey = open && JSON.stringify([node, selected, customCron, scheduleOffset,
+        config.cron, config.scheduleOffset, config.quietHoursStart, config.quietHoursEnd, config.timezone, paused,
+        targets?.map(({id, provider, enabled, iperfUdp, iperfDuration, iperfStreams, iperfBitrate}) =>
+            [id, provider, enabled, iperfUdp, iperfDuration, iperfStreams, iperfBitrate])]);
+    // Forget the old decision even on a quick A → B → A node switch.
+    if (review && review.key !== forecastKey) setReview(null);
+    // Presets still save immediately. For custom expressions v5 acceptance
+    // alone is not enough: an unarmable rule would silently fall back to
+    // hourly. Never treat a failed preview or a legacy response as approval.
+    const saveBlocked = saving || completed || !isCustomValid || !open || config.viewMode || config.previewMode
+        || (selected === "custom" && review?.key !== forecastKey)
+        || (review?.key === forecastKey && !review.valid);
 
     return (
         <Dialog open={open} onClose={onClose} className="frequency-dialog">
@@ -189,7 +205,8 @@ export const FrequencyDialog = ({open, onClose}) => {
                                         <input type="text" 
                                             className={`dialog-input frequency-input${selected === "custom" && !isCustomValid ? " input-error" : ""}`}
                                             value={customCron} 
-                                            onChange={(e) => { setCustomCron(e.target.value); setSelected("custom"); }}
+                                            disabled={saving}
+                                            onChange={(e) => { setReview(null); setCustomCron(e.target.value); setSelected("custom"); }}
                                             aria-label={t("update.custom_cron")}
                                             placeholder="0 * * * *"/>
                                         {/* FontAwesome renders its svg aria-hidden, so an
@@ -201,7 +218,6 @@ export const FrequencyDialog = ({open, onClose}) => {
                                             <FontAwesomeIcon icon={faQuestionCircle}/>
                                         </a>
                                     </div>
-                                    {nextRun && <p className="frequency-next-run">{t("update.cron_next_test")} {nextRun}</p>}
                                 </div>
                             )}
                             
@@ -223,10 +239,20 @@ export const FrequencyDialog = ({open, onClose}) => {
                                     <p>{t("update.schedule_offset_desc")}</p>
                                 </div>
                             </div>
+                            {open && !saving && !completed && !config.viewMode && !config.previewMode && (
+                                isCustomValid ? (
+                                    <SchedulePreview key={forecastKey} draftKey={forecastKey} cron={customCron} node={node}
+                                        offset={scheduleOffset} preferences={preferences} onReview={setReview}
+                                        legacy={selected !== "custom" && usableZone(config.timezone) && (
+                                            <LegacyPreview open={open} customCron={customCron} config={config}
+                                                preferences={preferences}/>
+                                        )}/>
+                                ) : <p className="schedule-preview" role="status">{t("update.preview.invalid")}</p>
+                            )}
                         </div>
                     </DialogBody>
                     <DialogFooter>
-                        <button className="dialog-btn" onClick={() => handleSave(close)} disabled={saving || !isCustomValid}>
+                        <button className="dialog-btn" onClick={() => handleSave(close)} disabled={saveBlocked}>
                             {saving ? t("dialog.saving") : t("dialog.save")}
                         </button>
                     </DialogFooter>
@@ -234,4 +260,16 @@ export const FrequencyDialog = ({open, onClose}) => {
             )}
         </Dialog>
     );
+};
+
+// A node predating the dry run can only offer the original single estimate.
+// Keep that approximation clearly labelled, and only with a known node zone.
+const LegacyPreview = ({open, customCron, config, preferences}) => {
+    const nextRunDate = useMemo(
+        () => open ? getNextRunDate(customCron, config.quietHoursStart, config.quietHoursEnd,
+            config.timezone) : null,
+        [open, customCron, config.quietHoursStart, config.quietHoursEnd, config.timezone]);
+    const nextRun = nextRunDate ? formatDateTime(nextRunDate, preferences) : null;
+
+    return nextRun && <p className="frequency-next-run">{t("update.cron_next_test")} ≈ {nextRun}</p>;
 };
