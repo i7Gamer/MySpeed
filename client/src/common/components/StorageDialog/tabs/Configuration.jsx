@@ -13,10 +13,10 @@ import {FontAwesomeIcon} from "@fortawesome/react-fontawesome";
 import ToggleSwitch from "@/common/components/ToggleSwitch";
 import {faClockRotateLeft, faFileExport, faFileImport} from "@fortawesome/free-solid-svg-icons";
 
-export default ({open, close}) => {
-    const session = useStorageSession(open);
+export default ({open, subscribeToClosing, close}) => {
+    const session = useStorageSession(open, subscribeToClosing);
     // A switch also clears the opt-in to include secrets in the export.
-    return <ConfigurationTab key={session.scope} session={session} close={close}/>;
+    return <ConfigurationTab key={`${session.scope}:${open}`} session={session} close={close}/>;
 };
 
 const ConfigurationTab = ({session, close}) => {

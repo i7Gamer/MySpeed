@@ -2,6 +2,7 @@ import {afterEach, it} from "node:test";
 import assert from "node:assert/strict";
 import {act, cleanup, click, createElement as h, render, settle, window} from "../helpers/renderHarness.js";
 import {useState} from "react";
+import {stubHistoryRestoreStore} from "../helpers/historyRestoreStore.js";
 import {MemoryRouter} from "react-router-dom";
 import {t} from "i18next";
 import StorageDialog from "@/common/components/StorageDialog";
@@ -52,7 +53,7 @@ const drift = () => window.localStorage.setItem("currentNode", "9");
 
 // Real dialog and refresh providers. Only the selected node, picker, download,
 // navigation and HTTP boundary are controlled. No request reaches a server.
-const mount = async (initialNode, {beforeOpen = noop, answer = noop, preferences = {}} = {}) => {
+const mount = async (initialNode, {beforeOpen = noop, answer = noop, preferences = {}, fileData = {targets: []}} = {}) => {
     const calls = [], toasts = [], downloads = [], reloads = [];
     let select, open, picker;
     const location = {reload: () => reloads.push("reload")};
@@ -68,7 +69,7 @@ const mount = async (initialNode, {beforeOpen = noop, answer = noop, preferences
         picker = this;
     };
     globalThis.FileReader = class {
-        readAsText() { this.result = JSON.stringify({targets: []}); this.onload(); }
+        readAsText() { this.result = JSON.stringify(fileData); this.onload(); }
     };
     window.localStorage.setItem("currentNode", String(initialNode));
     globalThis.fetch = async (url, {method, body}) => {
@@ -324,5 +325,55 @@ for (const action of ["retention", "reset", "download"]) {
         assert.deepEqual(view.reloads, []);
         assert.deepEqual(view.downloads, []);
         assert.ok(!dialog().classList.contains("dialog-hidden"));
+    });
+}
+
+const dismissDuringFade = () => {
+    const box = dialog();
+    click(box.querySelector("[data-overlay-dismiss]"));
+    assert.equal(dialog(), box, "keep the real dialog mounted while fading");
+    assert.ok(box.classList.contains("dialog-hidden"));
+};
+
+it("does not start a settings import if the picker resolves during the close animation", async () => {
+    const view = await mount(7);
+    configure();
+    press(t("storage.import"));
+    dismissDuringFade();
+    await view.pick();
+    await settle();
+    assert.ok(view.calls.every(call => call.method === "GET"));
+    assert.deepEqual(view.toasts, []);
+});
+
+for (const sent of [false, true]) {
+    it("handles history restore during the close animation (already sent: " + sent + ")", async () => {
+        const store = stubHistoryRestoreStore();
+        try {
+            const held = Promise.withResolvers();
+            const view = await mount(7, {
+                fileData: [{type: "auto"}],
+                answer: (url, method) => {
+                    if (method === "GET" && url.includes("/history/import/"))
+                        return sent ? json({state: "not-started"}) : held.promise;
+                    if (method === "PUT" && url.endsWith("/history/import")) return held.promise;
+                }
+            });
+            press(t("storage.import"));
+            await view.pick();
+            await settle();
+            assert.ok(view.calls.some(call => call.method === "GET" && call.url.includes("/history/import/")));
+            assert.equal(view.calls.filter(call => call.method === "PUT").length, Number(sent));
+            dismissDuringFade();
+            await act(async () => held.resolve(json(sent
+                ? {state: "complete", total: 1, imported: 1, skipped: 0}
+                : {state: "not-started"})));
+            await settle();
+            assert.equal(view.calls.filter(call => call.method === "PUT").length, Number(sent));
+            assert.equal([...store.records.values()].some(record => record.state === "acknowledged"), sent);
+            assert.deepEqual(view.toasts, []);
+        } finally {
+            store.restore();
+        }
     });
 }

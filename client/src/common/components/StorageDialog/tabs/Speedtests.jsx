@@ -32,10 +32,10 @@ const RETENTION_PRESETS = [
 
 const matchPreset = (days) => RETENTION_PRESETS.find(p => p.days === days)?.id || "custom";
 
-export default ({open, tests, close}) => {
-    const session = useStorageSession(open);
+export default ({open, subscribeToClosing, tests, close}) => {
+    const session = useStorageSession(open, subscribeToClosing);
     // A new instance never inherits a confirmation, a draft or a pending picker.
-    return <HistoryTab key={session.scope} session={session} tests={tests} close={close}/>;
+    return <HistoryTab key={`${session.scope}:${open}`} session={session} tests={tests} close={close}/>;
 };
 
 const HistoryTab = ({session, tests, close}) => {

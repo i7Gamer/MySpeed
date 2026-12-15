@@ -1,5 +1,5 @@
 import "./styles.sass";
-import React, {useEffect, useId, useState} from "react";
+import React, {useCallback, useEffect, useId, useRef, useState} from "react";
 import {Dialog, DialogHeader, DialogBody} from "@/common/contexts/Dialog";
 import {t} from "i18next";
 import {FontAwesomeIcon} from "@fortawesome/react-fontawesome";
@@ -25,7 +25,15 @@ const TABS = [
 const TAB_STEPS = {ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1};
 
 export const StorageDialog = ({open, onClose}) => {
-    const session = useStorageSession(open);
+    const closingListeners = useRef(new Set());
+    const subscribeToClosing = useCallback(listener => {
+        closingListeners.current.add(listener);
+        return () => closingListeners.current.delete(listener);
+    }, []);
+    const notifyClosing = useCallback(() => {
+        closingListeners.current.forEach(listener => listener());
+    }, []);
+    const session = useStorageSession(open, subscribeToClosing);
     const [result, setResult] = useState(null);
     const storageSize = result?.session === session ? result.storage : EMPTY_STORAGE;
     const [currentTab, setCurrentTab] = useState(TABS[0].id);
@@ -64,7 +72,7 @@ export const StorageDialog = ({open, onClose}) => {
     };
 
     return (
-        <Dialog open={open} onClose={onClose} className="storage-dialog-wrapper">
+        <Dialog open={open} onClose={onClose} onCloseStart={notifyClosing} className="storage-dialog-wrapper">
             {({close}) => (
                 <>
                     <DialogHeader onClose={close}>{t("dropdown.storage")}</DialogHeader>
@@ -109,8 +117,8 @@ export const StorageDialog = ({open, onClose}) => {
                             </div>
                             <div className="storage-manager" role="tabpanel"
                                  id={`${tablistId}-panel`} aria-labelledby={tabId(currentTab)}>
-                                {currentTab === TABS[0].id && <Speedtests open={open} tests={storageSize?.testCount} close={close}/>}
-                                {currentTab === TABS[1].id && <Configuration open={open} close={close}/>}
+                                {currentTab === TABS[0].id && <Speedtests open={open} subscribeToClosing={subscribeToClosing} tests={storageSize?.testCount} close={close}/>}
+                                {currentTab === TABS[1].id && <Configuration open={open} subscribeToClosing={subscribeToClosing} close={close}/>}
                             </div>
                         </div>
                     </DialogBody>
