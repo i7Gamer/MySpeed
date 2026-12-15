@@ -533,6 +533,10 @@
     "failed_in_period": "Bu dönemde {{failed}} başarısız",
     "failed_in_period_single": "Bu dönemde 1 başarısız",
     "hourly": {
+      "weekdays": "Haftanın gününe göre",
+      "thin": "1–2 ölçüm",
+      "empty": "Ölçüm yok",
+      "recent": "Son ölçümler (en fazla 3)",
       "title": "Günün saatine göre hız",
       "sample_count": "Testler"
     },

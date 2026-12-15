@@ -200,6 +200,8 @@ export const Statistics = () => {
     const [loading, setLoading] = useState(true);
     const [loadError, setLoadError] = useState(null);
     const [expandedChart, setExpandedChart] = useState(null);
+    // null keeps the bar chart as the default. Both sizes inspect the same cell.
+    const [weekdayCell, setWeekdayCell] = useState(null);
     const [mountPhase, setMountPhase] = useState(0);
     const [detailStatistics, setDetailStatistics] = useState(null);
     const [detailLoading, setDetailLoading] = useState(false);
@@ -334,6 +336,7 @@ export const Statistics = () => {
 
     const updateStats = useCallback(() => {
         const query = rangeQuery(dateRange);
+        query.set("weekdayHours", "1");
 
         // The summary of the window the deltas are read against - the period
         // before by default, or the one the URL names. Nothing precedes all
@@ -407,7 +410,7 @@ export const Statistics = () => {
                  * updateStats is rebuilt per range, so the tag belongs to the
                  * request rather than to the moment it finished.
                  */
-                setStatistics(payload && {...payload, askedCompare: Boolean(dateRange), scopeKey});
+                setStatistics(payload && {...payload, askedCompare: Boolean(dateRange), scopeKey, weekRange: JSON.stringify(dateRange)});
                 setLoading(false);
             });
         }).catch(error => {
@@ -864,6 +867,12 @@ export const Statistics = () => {
     // after. All time has none of its own, so it is the extent of the tests
     // themselves - the first to the last - as echoed by the server.
     const chartRange = shownRange(dateRange, deferredStatistics);
+    const weekProps = {
+        weekdayHours: deferredStatistics.scopeKey === scopeKey && deferredStatistics.weekRange === JSON.stringify(dateRange)
+            ? deferredStatistics.weekdayHours : null,
+        weekdayCell,
+        onWeekdayCell: setWeekdayCell
+    };
 
     const renderChart = (chartType, source) => {
         switch (chartType) {
@@ -886,7 +895,7 @@ export const Statistics = () => {
             case 'ping':
                 return <PingChart labels={source.labels} data={source.data} failed={source.failed} errors={source.errors} failedCounts={source.failedCounts} downsampled={source.downsampled} dataPoints={source.dataPoints} rawDataPoints={source.rawDataPoints}/>;
             case 'hourly':
-                return <HourlyChart hourlyAverages={deferredStatistics.hourlyAverages}/>;
+                return <HourlyChart hourlyAverages={deferredStatistics.hourlyAverages} {...weekProps}/>;
             case 'avgDownload':
                 return <AverageChart title={t(CHART_MODAL_LABELS.avgDownload)} data={deferredStatistics.download} previous={previous?.download} target={gradeLimits.download}
                                     consistency={deferredStatistics.consistency?.download} tests={deferredStatistics.tests} expanded/>;
@@ -956,7 +965,8 @@ export const Statistics = () => {
             <SpeedChart labels={deferredStatistics.labels} data={deferredStatistics.data} dataKey="download" titleKey={CHART_MODAL_LABELS.download} failed={deferredStatistics.failed} errors={deferredStatistics.errors} failedCounts={deferredStatistics.failedCounts} downsampled={deferredStatistics.downsampled} dataPoints={deferredStatistics.dataPoints} rawDataPoints={deferredStatistics.rawDataPoints} onClick={() => setExpandedChart('download')} compact/>
             <SpeedChart labels={deferredStatistics.labels} data={deferredStatistics.data} dataKey="upload" titleKey={CHART_MODAL_LABELS.upload} failed={deferredStatistics.failed} errors={deferredStatistics.errors} failedCounts={deferredStatistics.failedCounts} downsampled={deferredStatistics.downsampled} dataPoints={deferredStatistics.dataPoints} rawDataPoints={deferredStatistics.rawDataPoints} onClick={() => setExpandedChart('upload')} compact/>
 
-            <HourlyChart hourlyAverages={deferredStatistics.hourlyAverages} onClick={() => setExpandedChart('hourly')}/>
+            <HourlyChart hourlyAverages={deferredStatistics.hourlyAverages} {...weekProps}
+                         expanded={expandedChart === "hourly"} onClick={() => setExpandedChart('hourly')}/>
 
             <AverageChart title={t(CHART_MODAL_LABELS.avgDownload)} data={deferredStatistics.download} previous={previous?.download} target={gradeLimits.download} onClick={() => setExpandedChart('avgDownload')}/>
             <AverageChart title={t(CHART_MODAL_LABELS.avgUpload)} data={deferredStatistics.upload} previous={previous?.upload} target={gradeLimits.upload} onClick={() => setExpandedChart('avgUpload')}/>

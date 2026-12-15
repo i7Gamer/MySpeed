@@ -533,6 +533,10 @@
     "failed_in_period": "{{failed}} fehlgeschlagen in diesem Zeitraum",
     "failed_in_period_single": "1 fehlgeschlagen in diesem Zeitraum",
     "hourly": {
+      "weekdays": "Nach Wochentag",
+      "thin": "1–2 Tests",
+      "empty": "Keine Messwerte",
+      "recent": "Letzte Messwerte (bis zu 3)",
       "title": "Geschwindigkeit nach Tageszeit",
       "sample_count": "Tests"
     },

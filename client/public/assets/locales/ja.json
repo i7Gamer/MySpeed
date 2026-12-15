@@ -533,6 +533,10 @@
     "failed_in_period": "この期間に {{failed}} 件が失敗",
     "failed_in_period_single": "この期間に 1 件が失敗",
     "hourly": {
+      "weekdays": "曜日別",
+      "thin": "テスト1～2回",
+      "empty": "測定値なし",
+      "recent": "直近の測定値（最大3件）",
       "title": "時間帯別の速度",
       "sample_count": "テスト"
     },

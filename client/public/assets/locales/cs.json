@@ -563,6 +563,10 @@
     "failed_in_period": "{{failed}} neúspěšných v tomto období",
     "failed_in_period_single": "1 neúspěšný v tomto období",
     "hourly": {
+      "weekdays": "Podle dne v týdnu",
+      "thin": "1–2 testy",
+      "empty": "Bez měření",
+      "recent": "Poslední měření (až 3)",
       "title": "Rychlost podle denní doby",
       "sample_count": "Testy"
     },

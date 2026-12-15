@@ -539,6 +539,10 @@
     "failed_in_period": "{{failed}} en échec sur cette période",
     "failed_in_period_single": "1 en échec sur cette période",
     "hourly": {
+      "weekdays": "Par jour de la semaine",
+      "thin": "1 à 2 tests",
+      "empty": "Aucune mesure",
+      "recent": "Dernières mesures (3 au maximum)",
       "title": "Vitesse par heure de la journée",
       "sample_count": "Tests"
     },

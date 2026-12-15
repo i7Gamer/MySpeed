@@ -973,7 +973,7 @@ const comparisonWindow = (range, options) => {
  * the whole point of the batch being that targets share one paged pass.
  */
 const comparisonSummary = (entries, window, options) => {
-    const statistics = statisticsOver(entries, window, options);
+    const statistics = statisticsOver(entries, window, {...options, weekdayHours: false});
 
     return {
         ...Object.fromEntries(SUMMARY_KEYS.map((key) => [key, statistics[key]])),

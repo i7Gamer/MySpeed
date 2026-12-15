@@ -533,6 +533,10 @@
     "failed_in_period": "{{failed}} mislukt in deze periode",
     "failed_in_period_single": "1 mislukt in deze periode",
     "hourly": {
+      "weekdays": "Per weekdag",
+      "thin": "1–2 metingen",
+      "empty": "Geen metingen",
+      "recent": "Laatste metingen (maximaal 3)",
       "title": "Snelheid door de dag heen",
       "sample_count": "Tests"
     },

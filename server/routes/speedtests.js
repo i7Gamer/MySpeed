@@ -334,6 +334,8 @@ app.get("/statistics", password(true), async (req, res) => {
     const options = {
         zone: timezone.zone,
         maxPoints: points,
+        // One optional grid for the main chart, never one per comparison target.
+        weekdayHours: targets === undefined && req.query.weekdayHours === "1",
         // The series carries each failed test's error text, which the other
         // read routes mask row by row and this one has no rows to mask.
         redactErrors: isUntrustedReader(req),

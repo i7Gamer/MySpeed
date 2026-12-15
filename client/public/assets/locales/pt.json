@@ -539,6 +539,10 @@
     "failed_in_period": "{{failed}} com falha neste período",
     "failed_in_period_single": "1 com falha neste período",
     "hourly": {
+      "weekdays": "Por dia da semana",
+      "thin": "1–2 testes",
+      "empty": "Sem medições",
+      "recent": "Últimas medições (até 3)",
       "title": "Velocidade por horário do dia",
       "sample_count": "Testes"
     },
