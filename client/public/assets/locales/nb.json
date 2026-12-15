@@ -160,6 +160,26 @@
     "password_removed": "Passordlåsen er fjernet, og det angitte passordet er fjernet.",
     "level": "Endre nivå",
     "level_title": "Rettigheter for besøkende",
+    "preview": {
+      "next": "Planlagte starter",
+      "usage": "Anslag for 30 dager",
+      "rounds": "Runder",
+      "targets": "Aktive mål",
+      "basis": "Median per mål og leverandør, inkludert LAN. Hopp over tester, endret klokke og innstillinger kan påvirke bruken.",
+      "mode": "Intet anslag: historikken viser ikke iperf3-modus.",
+      "unknown": "Ingen anslag. Hvert mål må ha tre nyere planlagte tester med begge datamengdene.",
+      "offset": "Starter kan forsinkes i 30 s til 5 min og hoppes over i stilleperioden.",
+      "partial": "Bare starter utenfor de stille timene de neste seks årene vises.",
+      "quiet": "Alle vanlige starter faller i stilleperioden.",
+      "disabled": "Ingen aktive mål. Planlagt trafikk: 0 B.",
+      "paused": "Tester er satt på pause. Gjenoppta for å se planen.",
+      "invalid": "Angi fem gyldige cron-felt.",
+      "unavailable": "Kan ikke forhåndsvise planen.",
+      "legacy": "Denne noden har ikke full forhåndsvisning.",
+      "loading": "Sjekker tidsplan…",
+      "expired": "Forhåndsvisningen har utløpt.",
+      "refresh": "Oppdater forhåndsvisning"
+    },
     "cron_title": "Angi testfrekvens",
     "cron_next_test": "Neste test:",
     "custom_cron": "Egendefinert cron-uttrykk",
@@ -306,6 +326,14 @@
     "days_ago_other": "{{days}} dager"
   },
   "test": {
+    "nearby": {
+      "compare": "Sammenlign andre mål",
+      "method": "Nærmeste resultat for hvert annet mål på denne noden, opptil {{minutes}} minutter før (−) eller etter (+) feilen på mål nr. {{target}}. Tidspunktet alene viser ikke årsaken.",
+      "completed": "Fullført",
+      "missing": "Ingen resultater i dette tidsrommet",
+      "only": "Ingen andre mål er satt opp på denne noden.",
+      "unavailable": "Sammenligning er ikke tilgjengelig."
+    },
     "not_available": "Det er for øyeblikket ingen tester tilgjengelig",
     "not_available_in_range": "Ingen tester mellom {{from}} og {{to}}",
     "show_all_time": "Vis hele perioden",

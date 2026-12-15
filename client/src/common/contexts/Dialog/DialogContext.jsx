@@ -67,7 +67,7 @@ export const hasOpenOverlay = () => document.querySelectorAll(OVERLAY_AREA_SELEC
  *              an empty name is worse than no role at all, so the one dialog
  *              with a banner instead of a header says its name outright.
  */
-export const Dialog = ({open, onClose, className, disableClose, label, children}) => {
+export const Dialog = ({open, onClose, onCloseStart, className, disableClose, label, children}) => {
     const areaRef = useRef();
     const dialogRef = useRef();
     const [visible, setVisible] = useState(false);
@@ -91,24 +91,27 @@ export const Dialog = ({open, onClose, className, disableClose, label, children}
             dialogRef.current?.classList.remove("dialog-hidden");
         } else if (!open && visible && !isClosingRef.current) {
             isClosingRef.current = true;
+            onCloseStart?.();
             areaRef.current?.classList.add("dialog-area-hidden");
             dialogRef.current?.classList.add("dialog-hidden");
         }
-    }, [open, visible]);
+    }, [open, visible, onCloseStart]);
 
     const handleClose = useCallback(() => {
         if (disableClose || isClosingRef.current) return;
         isClosingRef.current = true;
+        onCloseStart?.();
         areaRef.current?.classList.add("dialog-area-hidden");
         dialogRef.current?.classList.add("dialog-hidden");
-    }, [disableClose]);
+    }, [disableClose, onCloseStart]);
 
     const forceClose = useCallback(() => {
         if (isClosingRef.current) return;
         isClosingRef.current = true;
+        onCloseStart?.();
         areaRef.current?.classList.add("dialog-area-hidden");
         dialogRef.current?.classList.add("dialog-hidden");
-    }, []);
+    }, [onCloseStart]);
 
     const handleAnimationEnd = (e) => {
         // A child element's own fadeOut bubbles up to this handler; only the

@@ -160,6 +160,26 @@
     "password_removed": "Se ha eliminado el bloqueo de contraseña y la contraseña establecida.",
     "level": "Cambiar nivel",
     "level_title": "Permisos de los visitantes",
+    "preview": {
+      "next": "Inicios previstos",
+      "usage": "Estimación a 30 días",
+      "rounds": "Rondas",
+      "targets": "Destinos activos",
+      "basis": "Mediana del tráfico por destino y proveedor, incluida la LAN. Los cambios de hora, ajustes y omisiones pueden alterar el uso.",
+      "mode": "Sin estimación: el historial no identifica el modo de iperf3.",
+      "unknown": "Sin estimación. Cada destino necesita tres pruebas programadas recientes con ambos volúmenes.",
+      "offset": "Retraso de 30 s a 5 min. Se omiten las pruebas en horas de silencio.",
+      "partial": "Solo se muestran los inicios fuera de las horas de silencio de los próximos seis años.",
+      "quiet": "Todos los inicios habituales caen en horas de silencio.",
+      "disabled": "Sin destinos activos. Tráfico previsto: 0 B.",
+      "paused": "Pruebas en pausa. Reanúdalas para ver la vista previa.",
+      "invalid": "Introduce cinco campos cron válidos.",
+      "unavailable": "Vista previa no disponible.",
+      "legacy": "Este nodo no ofrece una vista previa completa.",
+      "loading": "Comprobando horario…",
+      "expired": "Vista previa caducada.",
+      "refresh": "Actualizar vista previa"
+    },
     "cron_title": "Ajustar la frecuencia de los tests",
     "cron_next_test": "Próximo test:",
     "custom_cron": "Expresión cron personalizada",
@@ -311,6 +331,14 @@
     "days_ago_many": "{{days}} días"
   },
   "test": {
+    "nearby": {
+      "compare": "Comparar otros destinos",
+      "method": "Resultado más cercano de cada otro destino de este nodo, hasta {{minutes}} minutos antes (−) o después (+) del fallo en el destino n.º {{target}}. El momento por sí solo no indica la causa.",
+      "completed": "Completado",
+      "missing": "Sin resultados en este intervalo",
+      "only": "No hay otros destinos configurados en este nodo.",
+      "unavailable": "Comparación no disponible."
+    },
     "not_available": "Actualmente no hay tests disponibles",
     "not_available_in_range": "No hay tests entre {{from}} y {{to}}",
     "show_all_time": "Mostrar todo el historial",

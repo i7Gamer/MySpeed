@@ -1,5 +1,5 @@
 import "./styles.sass";
-import React, {useEffect, useId, useState} from "react";
+import React, {useCallback, useEffect, useId, useRef, useState} from "react";
 import {Dialog, DialogHeader, DialogBody} from "@/common/contexts/Dialog";
 import {t} from "i18next";
 import {FontAwesomeIcon} from "@fortawesome/react-fontawesome";
@@ -7,6 +7,7 @@ import {faDatabase, faGauge, faScrewdriverWrench} from "@fortawesome/free-solid-
 import Speedtests from "./tabs/Speedtests";
 import Configuration from "./tabs/Configuration";
 import {jsonRequest} from "@/common/utils/RequestUtil";
+import {useStorageSession} from "./useStorageSession";
 import {formatBytes} from "@/common/utils/FormatUtil";
 
 // Nulls, not zeros: a refused /storage is not an empty database, and
@@ -24,18 +25,29 @@ const TABS = [
 const TAB_STEPS = {ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1};
 
 export const StorageDialog = ({open, onClose}) => {
-    const [storageSize, setStorageSize] = useState(EMPTY_STORAGE);
+    const closingListeners = useRef(new Set());
+    const subscribeToClosing = useCallback(listener => {
+        closingListeners.current.add(listener);
+        return () => closingListeners.current.delete(listener);
+    }, []);
+    const notifyClosing = useCallback(() => {
+        closingListeners.current.forEach(listener => listener());
+    }, []);
+    const session = useStorageSession(open, subscribeToClosing);
+    const [result, setResult] = useState(null);
+    const storageSize = result?.session === session ? result.storage : EMPTY_STORAGE;
     const [currentTab, setCurrentTab] = useState(TABS[0].id);
     const tablistId = useId();
 
-    // Falls back to the zeroed shape rather than null: the render below reads
-    // .size and .testCount unconditionally, so storing null turned a failed
-    // /storage request into a TypeError during render, which unmounts the whole
-    // React tree - the entire app went blank, not just this dialog.
+    // A response from a previous opening is stale even after switching back
+    // to the same node. Until this request answers, both figures are unknown.
     useEffect(() => {
-        if (!open) return;
-        jsonRequest("/storage").then(setStorageSize).catch(() => setStorageSize(EMPTY_STORAGE));
-    }, [open]);
+        if (!session.active) return;
+        const {scope: node, signal} = session;
+        jsonRequest("/storage", {}, {node, signal}).catch(() => EMPTY_STORAGE).then(storage => {
+            if (!signal.aborted) setResult({session, storage});
+        });
+    }, [session]);
 
     const tabId = (id) => `${tablistId}-tab-${id}`;
 
@@ -60,7 +72,7 @@ export const StorageDialog = ({open, onClose}) => {
     };
 
     return (
-        <Dialog open={open} onClose={onClose} className="storage-dialog-wrapper">
+        <Dialog open={open} onClose={onClose} onCloseStart={notifyClosing} className="storage-dialog-wrapper">
             {({close}) => (
                 <>
                     <DialogHeader onClose={close}>{t("dropdown.storage")}</DialogHeader>
@@ -105,8 +117,8 @@ export const StorageDialog = ({open, onClose}) => {
                             </div>
                             <div className="storage-manager" role="tabpanel"
                                  id={`${tablistId}-panel`} aria-labelledby={tabId(currentTab)}>
-                                {currentTab === TABS[0].id && <Speedtests tests={storageSize?.testCount} close={close}/>}
-                                {currentTab === TABS[1].id && <Configuration close={close}/>}
+                                {currentTab === TABS[0].id && <Speedtests open={open} subscribeToClosing={subscribeToClosing} tests={storageSize?.testCount} close={close}/>}
+                                {currentTab === TABS[1].id && <Configuration open={open} subscribeToClosing={subscribeToClosing} close={close}/>}
                             </div>
                         </div>
                     </DialogBody>

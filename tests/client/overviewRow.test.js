@@ -704,7 +704,10 @@ describe("the figures a row prints", () => {
         assert.equal(upValue, -1);
         assert.equal(formatWithUnit(downValue, "Mbps"), NOT_MEASURED);
         assert.equal(formatWithUnit(upValue, "Mbps"), NOT_MEASURED);
-        assert.match(row, /\{props\.error \? \(/, "the failure branch no longer gates the figures");
+        assert.match(row, /const failed = isFailedTest\(props\.test\)/,
+            "the row no longer recognises both errors and three placeholders");
+        assert.match(row, /\{failed \? \(\s*<div className="speedtest-failure"/,
+            "the failure branch no longer gates the figures");
     });
 
     // The same gate the pane this row opens uses, and the latest-test card

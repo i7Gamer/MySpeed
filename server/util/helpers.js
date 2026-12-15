@@ -264,7 +264,12 @@ const EMPTY_RANGE = {min: null, max: null, avg: null, median: null};
  * precision that changed with the parity would read as noise.
  */
 const medianOf = (values, averageOf) => {
-    values.sort((a, b) => a - b);
+    // Native typed sort is numeric and avoids boxing every value in a
+    // comparator. It puts -0 ahead of +0, though. Keep stable ties where
+    // Math.round preserves that sign for an in-process duration reader.
+    if (values instanceof Float64Array && !(averageOf === Math.round && values.includes(0)))
+        values.sort();
+    else values.sort((a, b) => a - b);
     const middle = Math.floor(values.length / 2);
 
     return averageOf(values.length % 2 === 1
@@ -287,12 +292,12 @@ const medianOf = (values, averageOf) => {
 // which keeps -1 for its Prometheus caller to judge, a caller that forgot to
 // pass a stricter reader printed "min -1 Mbit/s" on the range card. A column
 // with a different rule still passes its own reader.
-const mapRange = (entries, type, averageOf, read = usableFigure) => {
+const mapRange = (entries, type, averageOf, read = usableFigure, workspace) => {
     let min = Infinity;
     let max = -Infinity;
     let total = 0;
     let counted = 0;
-    const values = [];
+    const values = workspace ?? [];
 
     for (const entry of entries) {
         // A measurement that is absent is not a measurement of nought. `time`
@@ -322,17 +327,22 @@ const mapRange = (entries, type, averageOf, read = usableFigure) => {
         if (value < min) min = value;
         if (value > max) max = value;
         total += value;
-        counted++;
-        values.push(value);
+        // Out-of-bounds typed writes fail silently. Never publish a median
+        // over a truncated population if a caller supplied too little space.
+        if (workspace && counted >= workspace.length) throw new RangeError("Range workspace exhausted");
+        values[counted++] = value;
     }
 
     // Nothing measured at all, whether the set was empty or held only absences.
     if (counted === 0) return {...EMPTY_RANGE};
 
-    return {min, max, avg: averageOf(total / counted), median: medianOf(values, averageOf)};
+    const measured = workspace ? values.subarray(0, counted) : values;
+    return {min, max, avg: averageOf(total / counted), median: medianOf(measured, averageOf)};
 };
 
-export const mapFixed = (entries, type, read) =>
-    mapRange(entries, type, (avg) => parseFloat(avg.toFixed(AVG_DECIMALS)), read);
+// Optional Float64Array scratch: enough space for every reading, consumed
+// only for this call and reusable immediately after it returns.
+export const mapFixed = (entries, type, read, workspace) =>
+    mapRange(entries, type, (avg) => parseFloat(avg.toFixed(AVG_DECIMALS)), read, workspace);
 
-export const mapRounded = (entries, type, read) => mapRange(entries, type, Math.round, read);
+export const mapRounded = (entries, type, read, workspace) => mapRange(entries, type, Math.round, read, workspace);

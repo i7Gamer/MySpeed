@@ -160,6 +160,26 @@
     "password_removed": "The password lock has been removed and the set password has been removed.",
     "level": "Change level",
     "level_title": "Rights for visitors",
+    "preview": {
+      "next": "Scheduled starts",
+      "usage": "30-day estimate",
+      "rounds": "Rounds",
+      "targets": "Enabled targets",
+      "basis": "Median traffic per target and provider, including LAN. Skips, clock and settings changes can affect usage.",
+      "mode": "No estimate: history doesn't identify the iperf3 mode.",
+      "unknown": "Estimate unavailable. Each target needs three recent scheduled tests with both byte counts.",
+      "offset": "Starts may be delayed by 30 seconds to 5 minutes and skipped in quiet hours.",
+      "partial": "Only starts outside quiet hours in the next six years are shown.",
+      "quiet": "All regular starts fall in quiet hours.",
+      "disabled": "No enabled targets. Scheduled traffic: 0 B.",
+      "paused": "Testing is paused. Resume for a preview.",
+      "invalid": "Use five valid cron fields.",
+      "unavailable": "Could not preview this schedule.",
+      "legacy": "This node has no full preview.",
+      "loading": "Checking schedule…",
+      "expired": "Preview expired.",
+      "refresh": "Refresh preview"
+    },
     "cron_title": "Set test frequency",
     "cron_next_test": "Next Test:",
     "custom_cron": "Custom cron expression",
@@ -306,6 +326,14 @@
     "days_ago_other": "{{days}} days"
   },
   "test": {
+    "nearby": {
+      "compare": "Compare other targets",
+      "method": "Closest result on this node for each other target, within {{minutes}} minutes before (−) or after (+) the failure on #{{target}}. Timing alone does not identify the cause.",
+      "completed": "Completed",
+      "missing": "No result in this window",
+      "only": "No other target is configured on this node.",
+      "unavailable": "Comparison unavailable."
+    },
     "not_available": "There are currently no tests available",
     "not_available_in_range": "No tests between {{from}} and {{to}}",
     "show_all_time": "Show all time",

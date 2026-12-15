@@ -19,6 +19,7 @@ const app = express.Router();
 const NO_NODE_PASSWORD = "none";
 
 const QUIET_HOURS_PATH = /^\/api\/config\/quietHours\/?(?:\?|$)/i;
+const NEARBY_TESTS_PATH = /^\/api\/speedtests\/[^/?#]+\/nearby\/?(?:\?|$)/i;
 
 /**
  * The configured nodes, and to anyone but the operator none.
@@ -212,9 +213,10 @@ app.all("/:nodeId/*route", password(false),
     if (!staysWithinApi(path))
         return res.status(400).json({message: "A node can only be reached through its API", type: "INVALID_PATH"});
 
-    // The relay does not trust the child's cache headers. Keep this one
-    // operator-only read (including older nodes' refusals) out of caches here.
-    if ((req.method === "GET" || req.method === "HEAD") && QUIET_HOURS_PATH.test(path))
+    // Set our own policy, not the child's. Match the whole :id segment,
+    // even for invalid IDs, so refusals stay out of caches too.
+    if ((req.method === "GET" || req.method === "HEAD")
+        && (QUIET_HOURS_PATH.test(path) || NEARBY_TESTS_PATH.test(path)))
         res.set("Cache-Control", "no-store");
 
     const url = stripTrailingSlashes(node.url) + path;

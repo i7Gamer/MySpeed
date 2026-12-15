@@ -93,7 +93,9 @@ export const TargetsProvider = ({children}) => {
      */
     const everHadTargets = useRef(false);
 
-    const reloadTargets = useCallback(async () => {
+    // A configuration restore may also trigger the permission effect below.
+    // Its follow-up read must stay on the same instance as the direct refresh.
+    const reloadTargets = useCallback(async ({node = currentNode} = {}) => {
         verifiedList.current = null;
         const generation = ++requestGeneration.current;
         const superseded = () => generation !== requestGeneration.current;
@@ -104,7 +106,7 @@ export const TargetsProvider = ({children}) => {
         setTargetsFailed(false);
 
         try {
-            const rows = await jsonRequest("/targets");
+            const rows = await jsonRequest("/targets", {}, {node});
             if (superseded()) return;
 
             const list = Array.isArray(rows) ? rows : [];
@@ -135,7 +137,7 @@ export const TargetsProvider = ({children}) => {
              */
             if (!superseded()) setTargetsFailed(true);
         }
-    }, []);
+    }, [currentNode]);
 
     // The config fetch is what signals a reachable, authenticated instance -
     // narrowed to its emptiness deliberately, because the object's identity

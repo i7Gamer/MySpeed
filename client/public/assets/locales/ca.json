@@ -160,6 +160,26 @@
     "password_removed": "S'ha eliminat el bloqueig per contrasenya i la contrasenya establerta.",
     "level": "Canvia el nivell",
     "level_title": "Permisos dels visitants",
+    "preview": {
+      "next": "Inicis previstos",
+      "usage": "Estimació per a 30 dies",
+      "rounds": "Rondes",
+      "targets": "Destinacions actives",
+      "basis": "Mediana del trànsit per destinació i proveïdor, inclosa la LAN. Els canvis d’hora, els ajustos i les omissions poden alterar el total.",
+      "mode": "Sense estimació: l’historial no identifica el mode d’iperf3.",
+      "unknown": "Sense estimació. Calen tres proves programades recents per destinació amb tots dos volums.",
+      "offset": "Retard de 30 s a 5 min. S’ometen les proves en hores de silenci.",
+      "partial": "Només es mostren els inicis fora de les hores de silenci dels pròxims sis anys.",
+      "quiet": "Tots els inicis habituals cauen en hores de silenci.",
+      "disabled": "Cap destinació activa. Trànsit previst: 0 B.",
+      "paused": "Proves en pausa. Reprèn-les per veure la previsualització.",
+      "invalid": "Introdueix cinc camps cron vàlids.",
+      "unavailable": "Previsualització no disponible.",
+      "legacy": "Aquest node no té previsualització completa.",
+      "loading": "Es comprova l’horari…",
+      "expired": "La previsualització ha caducat.",
+      "refresh": "Actualitza la previsualització"
+    },
     "cron_title": "Estableix la freqüència de les proves",
     "cron_next_test": "Propera prova:",
     "custom_cron": "Expressió cron personalitzada",
@@ -311,6 +331,14 @@
     "days_ago_many": "{{days}} dies"
   },
   "test": {
+    "nearby": {
+      "compare": "Compara les altres destinacions",
+      "method": "Resultat més proper de cada altra destinació d’aquest node, fins a {{minutes}} minuts abans (−) o després (+) de la fallada a la destinació núm. {{target}}. Els horaris sols no n’indiquen la causa.",
+      "completed": "Completat",
+      "missing": "Cap resultat en aquest interval",
+      "only": "No hi ha cap altra destinació configurada en aquest node.",
+      "unavailable": "Comparació no disponible."
+    },
     "not_available": "Ara mateix no hi ha cap prova disponible",
     "not_available_in_range": "No hi ha proves entre {{from}} i {{to}}",
     "show_all_time": "Mostra tot l'historial",

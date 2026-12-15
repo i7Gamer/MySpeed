@@ -61,6 +61,21 @@ const startUpstream = () => new Promise((resolve) => {
             return res.end(JSON.stringify({ping: "25", download: "100", viewMode: false}));
         }
 
+        if (req.url.startsWith("/nested/api/")) {
+            // The parent sets policy even when a child suggests caching or
+            // doesn't know this endpoint. No other child header is needed.
+            const status = {
+                "/nested/api/speedtests/101/nearby": 200,
+                "/nested/api/SpeedTests/101/NearBy/": 200,
+                "/nested/api/speedtests/bad/nearby": 400,
+                "/nested/api/speedtests/101/nearby/?minutes=1": 400,
+                "/nested/api/speedtests/101": 200
+            }[req.url] ?? 404;
+            res.writeHead(status, {"content-type": "application/json", "cache-control": "public, max-age=300",
+                "x-child-internal": "fixture"});
+            return res.end(JSON.stringify(status === 200 ? {id: 101} : {message: "Unavailable"}));
+        }
+
         if (req.url.startsWith("/api/speedtests/export")) {
             res.writeHead(200, {
                 "content-type": "text/csv",
@@ -202,6 +217,38 @@ describe("node proxy", () => {
             assert.equal(reply.status, 200, reply.text);
             assert.equal(received.at(-1).method, method);
             assert.equal(reply.headers.get("cache-control"), null);
+        }
+    });
+
+    describe("nearby target cache policy", () => {
+        let nested;
+        before(async () => {
+            nested = await nodeModelFor().create({name: "nested", url: upstreamUrl + "/nested/"});
+        });
+        after(async () => { await nested?.destroy(); });
+
+        for (const [method, path, status, cache] of [
+            ["GET", "/speedtests/101/nearby", 200, "no-store"],
+            ["HEAD", "/speedtests/101/nearby", 200, "no-store"],
+            ["GET", "/SpeedTests/101/NearBy/", 200, "no-store"],
+            ["GET", "/speedtests/bad/nearby", 400, "no-store"],
+            ["GET", "/speedtests/101/nearby/?minutes=1", 400, "no-store"],
+            ["GET", "/speedtests/999/nearby", 404, "no-store"],
+            ["HEAD", "/speedtests/999/nearby", 404, "no-store"],
+            ["GET", "/speedtests/101", 200, null],
+            ["GET", "/speedtests/101/nearby/history", 404, null],
+            ["GET", "/speedtests/101/nearbyExtra", 404, null],
+            ["POST", "/speedtests/101/nearby", 200, null]
+        ]) {
+            it(`sets the parent's policy for ${method} ${path} through both base paths`, async () => {
+                const reply = await api(server.baseUrl + BASE_PATH, `/nodes/${nested.id}${path}`, {method});
+                assert.equal(reply.status, status, reply.text);
+                assert.equal(received.at(-1).url, "/nested/api" + path);
+                assert.equal(received.at(-1).method, method);
+                assert.equal(reply.headers.get("cache-control"), cache);
+                assert.equal(reply.headers.get("x-child-internal"), null);
+                if (method === "HEAD") assert.equal(reply.text, "");
+            });
         }
     });
 
