@@ -96,7 +96,7 @@ const Results = ({report}) => (
     </>
 );
 
-const Compare = ({node, target, zone}) => {
+const Compare = ({node, target, zone, canSnapshotTargets}) => {
     const [date, setDate] = useState("");
     const [result, setResult] = useState(null);
     const request = useRef(null);
@@ -104,7 +104,7 @@ const Compare = ({node, target, zone}) => {
 
     const submit = async event => {
         event.preventDefault();
-        if (!date || !target || !zone || result?.loading) return;
+        if (!date || !target || !zone || result?.loading || !canSnapshotTargets?.(node)) return;
         request.current?.abort();
         const controller = new AbortController();
         request.current = controller;
@@ -158,8 +158,9 @@ const Compare = ({node, target, zone}) => {
 // the other charts and their selected range do not change. No load on mount.
 export const ProviderSwitch = ({node}) => {
     const [open, setOpen] = useState(false);
-    const {confirmedTarget, targets} = useContext(TargetsContext);
-    const id = targets.length === 1 ? targets[0].id : confirmedTarget;
+    const {confirmedTarget, targets, targetsReadyFor, canSnapshotTargets} = useContext(TargetsContext);
+    const id = targetsReadyFor?.(node)
+        ? (targets.length === 1 ? targets[0].id : confirmedTarget) : null;
     const target = Number.isSafeInteger(id) && id > 0 && targets.some(item => item.id === id) ? id : null;
     const zone = timezoneParams().tz;
     return (
@@ -169,7 +170,8 @@ export const ProviderSwitch = ({node}) => {
             </button>
             {open && createPortal(
                 <ChartModal isOpen label={t("statistics.switch.title")} onClose={() => setOpen(false)}>
-                    <Compare key={JSON.stringify([node, target, zone])} node={node} target={target} zone={zone}/>
+                    <Compare key={JSON.stringify([node, target, zone])} node={node} target={target} zone={zone}
+                             canSnapshotTargets={canSnapshotTargets}/>
                 </ChartModal>, document.body)}
         </>
     );

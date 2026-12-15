@@ -3,10 +3,12 @@ import assert from "node:assert/strict";
 import {
     act, cleanup, click, createElement as h, focus, focused, keydown, render, settle, window
 } from "../helpers/renderHarness.js";
-import {useState} from "react";
+import {useContext, useState} from "react";
 import {ProviderSwitch} from "../../client/src/pages/Statistics/components/ProviderSwitch.jsx";
 import {PreferencesContext} from "../../client/src/common/contexts/Preferences/PreferencesContext.jsx";
-import {TargetsContext} from "../../client/src/common/contexts/Targets/TargetsContext.jsx";
+import {ConfigContext} from "../../client/src/common/contexts/Config/ConfigContext.jsx";
+import {NodeContext} from "../../client/src/common/contexts/Node/NodeContext.jsx";
+import {TargetsContext, TargetsProvider} from "../../client/src/common/contexts/Targets/TargetsContext.jsx";
 
 const select = selector => window.document.querySelector(selector);
 const dialog = () => select(".provider-switch");
@@ -37,12 +39,14 @@ const open = (overrides = {}) => {
     let change;
     const App = () => {
         const [settings, setSettings] = useState({
-            node: 0, ids: [7, 22], target: 7, prefs: {}, ...overrides
+            node: 0, ids: [7, 22], target: 7, prefs: {}, snapshotNode: undefined, pending: false, ...overrides
         });
         change = edits => act(() => setSettings(before => ({...before, ...edits})));
         const targets = settings.ids.map(id => ({id, name: "private.example"}));
+        const targetsReadyFor = node => !settings.pending && node === (settings.snapshotNode ?? settings.node);
         return h(PreferencesContext.Provider, {value: [settings.prefs]},
-            h(TargetsContext.Provider, {value: {confirmedTarget: settings.target, targets}},
+            h(TargetsContext.Provider, {value: {confirmedTarget: settings.target, targets,
+                targetsReadyFor, canSnapshotTargets: targetsReadyFor}},
                 h(ProviderSwitch, {node: settings.node})));
     };
     render(h(App));
@@ -93,6 +97,61 @@ describe("Provider switch in Statistics", () => {
         change({ids: [22], target: null});
         assert.ok(submit());
         assert.match(dialog().textContent, /#22/);
+    });
+
+    it("never compares with a previous node’s singleton or a pending target refresh", async () => {
+        const requests = [];
+        globalThis.fetch = async path => {
+            requests.push(path);
+            return respond(payload({target: 22}));
+        };
+        const {change} = open({node: 7, ids: [7], snapshotNode: 7});
+        setDate();
+        change({node: 22});
+        assert.equal(submit(), null);
+        change({snapshotNode: 22, pending: true});
+        assert.equal(submit(), null);
+        assert.equal(requests.length, 0);
+        change({ids: [22], pending: false});
+        setDate();
+        click(submit());
+        await settle();
+        assert.equal(requests.length, 1);
+        assert.match(requests[0], /nodes\/22\/.*target=22/);
+    });
+
+    it("ignores an old node’s retained refresh callback after the new list arrives", async () => {
+        const requests = [], preferences = [];
+        let switchNode, observed;
+        const heldEdit = Promise.withResolvers();
+        globalThis.fetch = async path => {
+            requests.push(path);
+            const isA = path.includes("/nodes/7/");
+            return respond(isA ? [{id: 71}, {id: 72}] : [{id: 21}, {id: 22}]);
+        };
+        const Probe = () => { observed = useContext(TargetsContext); return null; };
+        const App = () => {
+            const [node, next] = useState(7);
+            switchNode = next;
+            return h(NodeContext.Provider, {value: [[], () => {}, node]},
+                h(ConfigContext.Provider, {value: [{viewMode: true}]},
+                    h(PreferencesContext.Provider, {value: [
+                        {selectedTarget: 22, selectedTargetNode: 22}, value => preferences.push(value)
+                    ]}, h(TargetsProvider, null, h(Probe)))));
+        };
+        render(h(App));
+        await settle();
+        const oldReload = observed.reloadTargets;
+        const edit = heldEdit.promise.then(oldReload);
+        await act(() => switchNode(22));
+        await settle();
+        assert.deepEqual(observed.targets.map(x => x.id), [21, 22]);
+        assert.equal(observed.canSnapshotTargets(), true);
+        const requestsBefore = requests.length;
+        await act(async () => { heldEdit.resolve(); await edit; });
+        assert.equal(requests.length, requestsBefore);
+        assert.deepEqual(observed.targets.map(x => x.id), [21, 22]);
+        assert.deepEqual(preferences, []);
     });
 
     it("cancels stale responses across edits, node and target changes, and dismissal", async () => {
