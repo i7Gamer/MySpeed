@@ -160,6 +160,26 @@
     "password_removed": "O bloqueio de senha foi removido e a senha definida foi removida.",
     "level": "Alterar nível",
     "level_title": "Direitos para visitantes",
+    "preview": {
+      "next": "Inícios previstos",
+      "usage": "Estimativa para 30 dias",
+      "rounds": "Rondas",
+      "targets": "Destinos ativos",
+      "basis": "Tráfego mediano por destino e fornecedor, incluindo a LAN. Testes ignorados, mudanças de hora e ajustes podem alterar o total.",
+      "mode": "Sem estimativa: o histórico não identifica o modo iperf3.",
+      "unknown": "Sem estimativa. São necessários três testes agendados recentes por destino com os dois volumes.",
+      "offset": "Atraso de 30 s a 5 min. Os testes no horário de silêncio são ignorados.",
+      "partial": "Só são mostrados os inícios fora do horário de silêncio nos próximos seis anos.",
+      "quiet": "Todos os inícios normais coincidem com o horário de silêncio.",
+      "disabled": "Sem destinos ativos. Tráfego previsto: 0 B.",
+      "paused": "Testes em pausa. Retome para ver a prévia.",
+      "invalid": "Introduza cinco campos cron válidos.",
+      "unavailable": "Prévia indisponível.",
+      "legacy": "Este nó não tem prévia completa.",
+      "loading": "A verificar horário…",
+      "expired": "Prévia expirada.",
+      "refresh": "Atualizar prévia"
+    },
     "cron_title": "Definir frequência de teste",
     "cron_next_test": "Próximo Teste:",
     "custom_cron": "Expressão cron personalizada",
@@ -311,6 +331,14 @@
     "days_ago_many": "{{days}} dias"
   },
   "test": {
+    "nearby": {
+      "compare": "Comparar outros destinos",
+      "method": "Resultado mais próximo de cada outro destino deste nó, até {{minutes}} minutos antes (−) ou depois (+) da falha no destino n.º {{target}}. Os horários por si só não identificam a causa.",
+      "completed": "Concluído",
+      "missing": "Sem resultados neste intervalo",
+      "only": "Nenhum outro destino está configurado neste nó.",
+      "unavailable": "Comparação indisponível."
+    },
     "not_available": "No momento, não há testes disponíveis",
     "not_available_in_range": "Nenhum teste entre {{from}} e {{to}}",
     "show_all_time": "Mostrar todo o histórico",

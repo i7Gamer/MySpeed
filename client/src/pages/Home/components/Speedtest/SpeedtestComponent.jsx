@@ -24,7 +24,7 @@ import FigureWithUnit from "@/common/components/FigureWithUnit";
 import {
     bufferbloatInfo, downloadInfo, jitterInfo, packetLossInfo, pingInfo, uploadInfo
 } from "@/common/utils/MetricInfo";
-import {bufferbloatColour, isMeasured, jitterColour, packetLossColour, readableFigure} from "@/common/utils/TestUtil";
+import {bufferbloatColour, isFailedTest, isMeasured, jitterColour, packetLossColour, readableFigure} from "@/common/utils/TestUtil";
 import {clickable} from "@/common/utils/Clickable";
 import HelpButton from "@/common/components/HelpButton";
 import {useMetricInfo} from "@/common/hooks/useMetricInfo";
@@ -48,6 +48,7 @@ const SpeedtestComponent = forwardRef((props, forwardedRef) => {
     // The friendly reason, or null when the output is not one we can explain.
     // The row shows only this sentence; the panel below appends the raw output,
     // which is a wall of JSON.
+    const failed = isFailedTest(props.test);
     const reason = describeError(props.error);
 
     // The whole label. It used to be prefixed with a translated preposition,
@@ -231,9 +232,9 @@ const SpeedtestComponent = forwardRef((props, forwardedRef) => {
                 {/* Not a measurement, so not a verdict either - but the glyph
                     reads the grade its container publishes like every other one
                     on the row, so the row has to publish one. */}
-                <div className="date" data-grade={props.error ? "error" : "blue"}>
-                    <FontAwesomeIcon icon={props.error ? faInfo : faClockRotateLeft}
-                                     className={"container-icon icon-" + (props.error ? "error" : "blue")}/>
+                <div className="date" data-grade={failed ? "error" : "blue"}>
+                    <FontAwesomeIcon icon={failed ? faInfo : faClockRotateLeft}
+                                     className={"container-icon icon-" + (failed ? "error" : "blue")}/>
                     <h2 className="date-text">{timeString}</h2>
                     {/* Which target this row belongs to, on a list that mixes
                         them - TestArea passes it only then. The name rides on
@@ -248,7 +249,7 @@ const SpeedtestComponent = forwardRef((props, forwardedRef) => {
                 {/* A failed test says why here rather than showing three empty
                     columns that have to be expanded to mean anything. The
                     reason is one line; the unabridged output is in the panel. */}
-                {props.error ? (
+                {failed ? (
                     <div className="speedtest-failure" data-grade="error">
                         <FontAwesomeIcon icon={faClose} className="speedtest-icon icon-error"/>
                         <h2 className="speedtest-failure-text" title={reason ?? props.error}>

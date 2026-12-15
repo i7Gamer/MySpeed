@@ -117,11 +117,12 @@ describe("the dialog's fade-out end", () => {
  */
 describe("reopening within the fade-out recovers the dialog", () => {
     const runEffect = ({open, visible, isClosing, area, dialogEl}) => {
-        const seen = {setVisible: []};
+        const seen = {setVisible: [], closeStarted: 0};
         const isClosingRef = {current: isClosing};
         const effect = lift("useEffect(() =>", {
             open, visible,
             setVisible: (v) => seen.setVisible.push(v),
+            onCloseStart: () => seen.closeStarted++,
             isClosingRef,
             areaRef: {current: area},
             dialogRef: {current: dialogEl}
@@ -137,7 +138,8 @@ describe("reopening within the fade-out recovers the dialog", () => {
         area.classList.add("dialog-area-hidden");
         dialogEl.classList.add("dialog-hidden");
 
-        const {isClosingRef} = runEffect({open: true, visible: true, isClosing: true, area, dialogEl});
+        const {seen, isClosingRef} = runEffect({open: true, visible: true, isClosing: true, area, dialogEl});
+        assert.equal(seen.closeStarted, 0);
 
         assert.equal(isClosingRef.current, false,
             "a reopen mid-fade leaves the dialog marked closing, so it can never be closed again");
@@ -152,11 +154,19 @@ describe("reopening within the fade-out recovers the dialog", () => {
         const area = element();
         const dialogEl = element();
 
-        const {isClosingRef} = runEffect({open: false, visible: true, isClosing: false, area, dialogEl});
+        const {seen, isClosingRef} = runEffect({open: false, visible: true, isClosing: false, area, dialogEl});
+        assert.equal(seen.closeStarted, 1);
 
         assert.equal(isClosingRef.current, true);
         assert.equal(area.classList.has("dialog-area-hidden"), true);
         assert.equal(dialogEl.classList.has("dialog-hidden"), true);
+    });
+
+    it("does not report a second close start while already closing", () => {
+        const {seen} = runEffect({
+            open: false, visible: true, isClosing: true, area: element(), dialogEl: element()
+        });
+        assert.equal(seen.closeStarted, 0);
     });
 
     it("still becomes visible when a closed dialog opens", () => {
@@ -165,6 +175,7 @@ describe("reopening within the fade-out recovers the dialog", () => {
         });
 
         assert.deepEqual(seen.setVisible, [true]);
+        assert.equal(seen.closeStarted, 0);
         assert.equal(isClosingRef.current, false);
     });
 });

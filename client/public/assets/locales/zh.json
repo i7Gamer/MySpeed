@@ -160,6 +160,26 @@
     "password_removed": "密码锁已被取消，设定的密码也已被删除。",
     "level": "修改访问权限",
     "level_title": "游客的权限",
+    "preview": {
+      "next": "计划开始时间",
+      "usage": "30 天用量估算",
+      "rounds": "轮次",
+      "targets": "启用的目标",
+      "basis": "按目标和服务商统计的流量中位数，包括局域网。跳过测试、更改时间或设置都会影响用量。",
+      "mode": "历史记录未标明 iperf3 模式，无法估算。",
+      "unknown": "无法估算。每个目标需有三次近期定时测试，且都记录了上传和下载字节数。",
+      "offset": "开始时间可能延迟 30 秒至 5 分钟，处于静默时段的测试将跳过。",
+      "partial": "仅显示未来六年内不在静默时段的开始时间。",
+      "quiet": "所有常规开始时间均在静默时段内。",
+      "disabled": "没有启用的目标。计划流量：0 B。",
+      "paused": "测试已暂停。恢复后可预览。",
+      "invalid": "请输入五个有效的 cron 字段。",
+      "unavailable": "无法预览此计划。",
+      "legacy": "此节点不支持完整预览。",
+      "loading": "正在检查计划…",
+      "expired": "预览已过期。",
+      "refresh": "刷新预览"
+    },
     "cron_title": "设置测试频率",
     "cron_next_test": "下一次测试：",
     "custom_cron": "自定义 Cron 表达式",
@@ -306,6 +326,14 @@
     "days_ago_other": "{{days}} 天"
   },
   "test": {
+    "nearby": {
+      "compare": "比较其他目标",
+      "method": "显示此节点上其他各目标在目标 #{{target}} 测试失败前（−）后（+）{{minutes}} 分钟内最接近的结果。仅凭时间无法确定原因。",
+      "completed": "已完成",
+      "missing": "该时段内没有结果",
+      "only": "此节点未配置其他目标。",
+      "unavailable": "无法比较。"
+    },
     "not_available": "目前没有任何测试",
     "not_available_in_range": "{{from}} 至 {{to}} 之间没有测速",
     "show_all_time": "显示全部历史",

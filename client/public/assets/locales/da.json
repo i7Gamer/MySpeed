@@ -160,6 +160,26 @@
     "password_removed": "Adgangskoden er blevet fjernet.",
     "level": "Skift niveau",
     "level_title": "Rettigheder for besøgende",
+    "preview": {
+      "next": "Planlagte starter",
+      "usage": "Skøn for 30 dage",
+      "rounds": "Runder",
+      "targets": "Aktive mål",
+      "basis": "Median pr. mål og udbyder inkl. LAN. Oversprungne tests, tidsskift og ændrede indstillinger kan påvirke forbruget.",
+      "mode": "Intet skøn: historikken viser ikke iperf3-tilstanden.",
+      "unknown": "Intet skøn. Hvert mål kræver tre nyere planlagte tests med begge datamængder.",
+      "offset": "Start kan forsinkes 30 sek. til 5 min. og springes over i stilleperioden.",
+      "partial": "Kun starter uden for stilleperioden i de næste seks år vises.",
+      "quiet": "Alle normale starter falder i stilleperioden.",
+      "disabled": "Ingen aktive mål. Planlagt trafik: 0 B.",
+      "paused": "Tests sat på pause. Genoptag for at se planen.",
+      "invalid": "Indtast fem gyldige cron-felter.",
+      "unavailable": "Kan ikke vise planen.",
+      "legacy": "Denne node kan ikke vise hele planen.",
+      "loading": "Tjekker tidsplan…",
+      "expired": "Visningen er udløbet.",
+      "refresh": "Opdater visning"
+    },
     "cron_title": "Indstil testfrekvens",
     "cron_next_test": "Næste test:",
     "custom_cron": "Tilpasset cron udtryk",
@@ -306,6 +326,14 @@
     "days_ago_other": "{{days}} dage"
   },
   "test": {
+    "nearby": {
+      "compare": "Sammenlign andre mål",
+      "method": "Det nærmeste resultat for hvert andet mål på denne node, højst {{minutes}} minutter før (−) eller efter (+) fejlen på mål nr. {{target}}. Tidspunktet alene viser ikke årsagen.",
+      "completed": "Gennemført",
+      "missing": "Intet resultat i dette tidsrum",
+      "only": "Der er ikke konfigureret andre mål på denne node.",
+      "unavailable": "Sammenligning er ikke tilgængelig."
+    },
     "not_available": "Der er i øjeblikket ingen tests tilgængelige",
     "not_available_in_range": "Ingen tests mellem {{from}} og {{to}}",
     "show_all_time": "Vis hele historikken",

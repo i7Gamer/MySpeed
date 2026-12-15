@@ -357,6 +357,7 @@ describe("every read route decides what a demo may have", () => {
         "speedtests.js /export": "the redacted way to take the measurements away",
         "speedtests.js /status": "the latest test, stripped, and no countdown",
         "speedtests.js /status/live": "the run's four moving fields, which carry no identity and no schedule",
+        "speedtests.js /:id/nearby": "target ids, timestamps and outcomes only, with no diagnostics",
         "speedtests.js /:id": "one test, stripped",
         "storage.js /": "how much disk the database uses",
         "system.js /version": "the running version, which the footer shows",
