@@ -410,6 +410,24 @@
     "interface_unusable": "Yapılandırılan ağ arayüzünün kullanılabilir bir adresi yok, bu yüzden test çalıştırılmadı."
   },
   "statistics": {
+    "switch": {
+      "title": "İnternet sağlayıcısı değişikliği",
+      "choose": "Önce İstatistikler bölümünden tek bir test hedefi seçin.",
+      "date": "Değişim tarihi",
+      "run": "Karşılaştır",
+      "window": "Değişim günü ve bugün hariç, öncesi ve sonrası için en fazla 28 tam gün.",
+      "before": "Önce",
+      "after": "Sonra",
+      "pending": "Henüz tam bir gün geçmedi",
+      "method": "Her ortak gün ve saat dilimi eşit ağırlıktadır. Bu ortalamalar, farkın sağlayıcı değişikliğinden kaynaklandığını kanıtlamaz.",
+      "slots": "Eşleşen zaman dilimleri",
+      "coverage": "Eşleşen / geçerli ölçümler",
+      "spread": "Zaman dilimlerine göre değişim aralığı",
+      "sparse": "En az 3 eşleşen zaman dilimi gerekir.",
+      "unavailable": "Bu düğümde karşılaştırma yapılamıyor.",
+      "large": "Karşılaştırılacak test sayısı çok fazla.",
+      "loading": "Karşılaştırılıyor…"
+    },
     "request_errors": {
       "range_too_large": "Bu seçim çok büyük. Daha kısa bir dönem veya tek bir hedef seçin.",
       "busy": "İstatistikler şu anda meşgul. Biraz sonra tekrar deneyin."

@@ -416,6 +416,24 @@
     "interface_unusable": "La interfaz de red configurada no tiene una dirección utilizable, por lo que el test no se ejecutó."
   },
   "statistics": {
+    "switch": {
+      "title": "Cambio de proveedor",
+      "choose": "Selecciona primero un solo destino de prueba en las estadísticas.",
+      "date": "Fecha del cambio",
+      "run": "Comparar",
+      "window": "Hasta 28 días completos antes y después, sin incluir el día del cambio ni hoy.",
+      "before": "Antes",
+      "after": "Después",
+      "pending": "Aún no hay un día completo",
+      "method": "Cada franja común de día de la semana y hora tiene el mismo peso. Las medias no demuestran que el cambio haya causado la diferencia.",
+      "slots": "Franjas comparables",
+      "coverage": "Mediciones comparadas / válidas",
+      "spread": "Rango de diferencias por franja",
+      "sparse": "Se necesitan al menos 3 franjas comparables.",
+      "unavailable": "Comparación no disponible en este nodo.",
+      "large": "Demasiadas pruebas para comparar.",
+      "loading": "Comparando…"
+    },
     "request_errors": {
       "range_too_large": "Esta selección es demasiado grande. Elige un periodo más corto o un solo destino.",
       "busy": "Las estadísticas están ocupadas. Vuelve a intentarlo en un momento."

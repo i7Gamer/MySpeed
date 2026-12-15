@@ -152,7 +152,7 @@ describe("what the provider hands out", () => {
         assert.match(failure, /if \(!superseded\(\)\) setTargetsFailed\(true\);/,
             "nothing retries that fetch, so an unended guess filters every page for the "
             + "session with no chip row on screen able to clear it");
-        assert.match(context, /}, \[targets, targetsFailed, preferences, currentNode, reloadTargets]\);/,
+        assert.match(context, /}, \[targets, targetsFailed, targetSnapshot, preferences, currentNode, reloadTargets]\);/,
             "and the value has to be rebuilt when it changes");
     });
 

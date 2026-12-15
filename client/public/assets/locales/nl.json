@@ -410,6 +410,24 @@
     "interface_unusable": "De ingestelde netwerkinterface heeft geen bruikbaar adres, dus de test is niet uitgevoerd."
   },
   "statistics": {
+    "switch": {
+      "title": "Overstap van provider",
+      "choose": "Kies eerst één testdoel bij Statistieken.",
+      "date": "Overstapdatum",
+      "run": "Vergelijken",
+      "window": "Tot 28 volle dagen ervoor en erna, zonder de overstapdag en vandaag.",
+      "before": "Ervoor",
+      "after": "Erna",
+      "pending": "Nog geen volledige dag",
+      "method": "Elke gedeelde combinatie van weekdag en uur telt even zwaar. Deze gemiddelden bewijzen niet dat de overstap het verschil veroorzaakte.",
+      "slots": "Vergelijkbare tijdvakken",
+      "coverage": "Vergeleken / geldige metingen",
+      "spread": "Bereik van de verschillen per tijdvak",
+      "sparse": "Minstens 3 vergelijkbare tijdvakken nodig.",
+      "unavailable": "Vergelijking niet beschikbaar op dit knooppunt.",
+      "large": "Te veel tests om te vergelijken.",
+      "loading": "Bezig met vergelijken…"
+    },
     "request_errors": {
       "range_too_large": "Deze selectie is te groot. Kies een kortere periode of één testdoel.",
       "busy": "De statistieken zijn bezet. Probeer het zo nog eens."

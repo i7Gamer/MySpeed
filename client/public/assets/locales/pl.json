@@ -440,6 +440,24 @@
     "interface_unusable": "Skonfigurowany interfejs sieciowy nie ma użytecznego adresu, więc test się nie wykonał."
   },
   "statistics": {
+    "switch": {
+      "title": "Zmiana dostawcy",
+      "choose": "Najpierw wybierz jeden cel testu w statystykach.",
+      "date": "Data zmiany",
+      "run": "Porównaj",
+      "window": "Do 28 pełnych dni przed zmianą i po niej, z pominięciem dnia zmiany i dzisiejszego.",
+      "before": "Przed",
+      "after": "Po",
+      "pending": "Nie ma jeszcze pełnego dnia",
+      "method": "Każde wspólne połączenie dnia tygodnia i godziny ma tę samą wagę. Średnie nie dowodzą, że przyczyną różnicy była zmiana dostawcy.",
+      "slots": "Dopasowane przedziały",
+      "coverage": "Dopasowane / prawidłowe pomiary",
+      "spread": "Zakres zmian w przedziałach",
+      "sparse": "Potrzeba co najmniej 3 dopasowanych przedziałów.",
+      "unavailable": "Porównanie na tym węźle jest niedostępne.",
+      "large": "Za dużo testów do porównania.",
+      "loading": "Porównywanie…"
+    },
     "request_errors": {
       "range_too_large": "Ten wybór jest zbyt duży. Wybierz krótszy okres lub tylko jeden cel.",
       "busy": "Statystyki są chwilowo zajęte. Spróbuj ponownie za chwilę."

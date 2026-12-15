@@ -410,6 +410,24 @@
     "interface_unusable": "Antarmuka jaringan yang dikonfigurasi tidak memiliki alamat yang dapat digunakan, sehingga pengujian tidak berjalan."
   },
   "statistics": {
+    "switch": {
+      "title": "Pergantian penyedia internet",
+      "choose": "Pilih satu target pengujian di Statistik terlebih dahulu.",
+      "date": "Tanggal pergantian",
+      "run": "Bandingkan",
+      "window": "Hingga 28 hari penuh sebelum dan sesudahnya, tidak termasuk tanggal pergantian dan hari ini.",
+      "before": "Sebelum",
+      "after": "Sesudah",
+      "pending": "Belum ada satu hari penuh",
+      "method": "Setiap pasangan hari dan jam yang sama mendapat bobot setara. Nilai rata-rata ini tidak membuktikan bahwa pergantian menyebabkan perbedaan.",
+      "slots": "Slot waktu yang cocok",
+      "coverage": "Pengukuran yang cocok / valid",
+      "spread": "Rentang perubahan per slot",
+      "sparse": "Diperlukan minimal 3 slot waktu yang cocok.",
+      "unavailable": "Perbandingan tidak tersedia di simpul ini.",
+      "large": "Terlalu banyak pengujian untuk dibandingkan.",
+      "loading": "Membandingkan…"
+    },
     "request_errors": {
       "range_too_large": "Pilihan ini terlalu besar. Pilih periode yang lebih singkat atau satu target saja.",
       "busy": "Statistik sedang sibuk. Coba lagi sebentar lagi."

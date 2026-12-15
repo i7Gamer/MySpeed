@@ -428,6 +428,24 @@
     "interface_unusable": "Níl seoladh inúsáidte ag an gcomhéadan líonra atá socraithe, mar sin níor ritheadh an tástáil."
   },
   "statistics": {
+    "switch": {
+      "title": "Athrú soláthraí",
+      "choose": "Roghnaigh sprioc tástála amháin sna staitisticí ar dtús.",
+      "date": "Dáta an athraithe",
+      "run": "Déan comparáid",
+      "window": "Suas le 28 lá iomlán roimh an athrú agus ina dhiaidh, gan lá an athraithe ná an lá inniu san áireamh.",
+      "before": "Roimhe",
+      "after": "Ina dhiaidh",
+      "pending": "Níl lá iomlán caite fós",
+      "method": "Tugtar an meáchan céanna do gach péire coiteann de lá na seachtaine agus uair an chloig. Ní chruthúnas iad na meáin gurbh é an t-athrú ba chúis leis an difríocht.",
+      "slots": "Tréimhsí comhoiriúnacha",
+      "coverage": "Tomhais chomhoiriúnacha / bhailí",
+      "spread": "Raon na ndifríochtaí de réir tréimhse",
+      "sparse": "Teastaíonn 3 thréimhse chomhoiriúnacha ar a laghad.",
+      "unavailable": "Níl comparáid ar fáil ar an nód seo.",
+      "large": "An iomarca tástálacha le cur i gcomparáid.",
+      "loading": "Ag cur i gcomparáid…"
+    },
     "request_errors": {
       "range_too_large": "Tá an roghnú seo rómhór. Roghnaigh tréimhse níos giorra nó sprioc amháin.",
       "busy": "Tá na staitisticí gnóthach. Bain triail eile as ar ball."

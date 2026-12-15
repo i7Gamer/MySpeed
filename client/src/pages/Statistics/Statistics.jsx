@@ -51,6 +51,7 @@ import AverageChart from "@/pages/Statistics/charts/AverageChart";
 import HourlyChart from "@/pages/Statistics/charts/HourlyChart.jsx";
 import ConsistencyChart from "@/pages/Statistics/charts/ConsistencyChart";
 import TargetCompareChart, {TargetCompareTable} from "@/pages/Statistics/charts/TargetCompareChart";
+import {ProviderSwitch} from "@/pages/Statistics/components/ProviderSwitch";
 import ToggleSwitch from "@/common/components/ToggleSwitch";
 import {crosshairPlugin} from "@/pages/Statistics/crosshairPlugin";
 import i18n, {t} from "i18next";
@@ -704,6 +705,7 @@ export const Statistics = () => {
        any ordinary width the two share a line and the page keeps a row it was
        spending on whitespace. They separate on their own where they no longer
        fit - see .toolbar-second-row. */
+    const switchComparison = <ProviderSwitch key={JSON.stringify([scopeKey, historyRevision])} node={currentNode}/>;
     const compareRow = dateRange ? (
         <div className="statistics-compare-row">
             {/* The sentence's place, held whether or not there is a sentence.
@@ -768,6 +770,7 @@ export const Statistics = () => {
                         {t("statistics.compare.unsupported")}
                     </p>
                 )}
+                {switchComparison}
             </div>
 
             {/* How far back to look, never how much to look at - so the two
@@ -777,7 +780,7 @@ export const Statistics = () => {
                 of, which is what removed the reset button beside this. */}
             <CompareSelect value={compare} onChange={handleCompareChange}/>
         </div>
-    ) : null;
+    ) : switchComparison;
 
     const toolbar = (
         <PageToolbar

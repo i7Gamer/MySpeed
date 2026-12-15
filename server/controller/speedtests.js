@@ -4,6 +4,7 @@ import historyImports from '../models/HistoryImport.js';
 import { Op, UniqueConstraintError, ValidationError } from 'sequelize';
 import { columnsOf, STATISTICS_COLUMNS, StatisticsColumns, statisticsOver } from '../util/statistics.js';
 import { resolveLimits } from '../util/targetLimits.js';
+import { providerSwitchOver } from '../util/providerSwitch.js';
 import { withStatisticsBudget } from '../util/statisticsBudget.js';
 import { previousRange, shiftedRange, truncateToElapsed } from '../util/dateRange.js';
 import { FAILED_TEST_FILTER, SUCCESSFUL_TEST_FILTER, impossibleMeasurement, REQUIRED_MEASUREMENTS } from '../util/testOutcome.js';
@@ -900,6 +901,15 @@ const readColumns = async (where, reserve, signal) => {
     await forEachSummarisedRow(where, (row) => columns.append(row), STATISTICS_PAGE_ROWS, signal);
     return columns;
 };
+
+// Same indexed, paged read and process-wide budget as the charts. One target,
+// no provider/connection lookup, no series, no error text in the response.
+export const listSwitchStatistics = (plan, target, signal, admit = withStatisticsBudget) => admit(async (reserve) => {
+    const where = rangeWhere(plan.range, target);
+    where.created[Op.notBetween] = [plan.day.from.toISOString(), plan.day.to.toISOString()];
+    const entries = await readColumns(where, reserve, signal);
+    return providerSwitchOver(entries, plan, target);
+}, signal);
 
 /**
  * The distinct targets the summarised rows belong to, a row that names none

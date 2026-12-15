@@ -1,0 +1,113 @@
+@use "@/common/styles/colors" as *
+@use "@/common/styles/focus" as *
+
+.statistics-compare-notes
+  display: flex
+  flex-wrap: wrap
+  align-items: center
+  gap: 0.25rem 1rem
+
+.provider-switch-trigger
+  background: transparent
+  border: none
+  padding: 0.4rem 0
+  color: $accent-secondary
+  font: inherit
+  font-size: 0.875rem
+  font-weight: 600
+  cursor: pointer
+  overflow-wrap: anywhere
+  +focus-ring
+  &:hover
+    text-decoration: underline
+  svg
+    margin-right: 0.5rem
+
+.provider-switch
+  width: min(41rem, calc(100vw - 7rem))
+  max-width: 100%
+  @media screen and (max-width: 768px)
+    width: calc(100vw - 4rem)
+  overflow-wrap: anywhere
+  font-variant-numeric: tabular-nums
+  color: $white
+  line-height: 1.4
+  h2, h3, p
+    margin: 0
+    text-align: left
+  // Keep the scrollable text out from under the modal's fixed close button.
+  h2
+    position: sticky
+    z-index: 1
+    top: -1.25rem
+    margin-top: -1.25rem
+    padding: 1.25rem 2.5rem 0.5rem 0
+    background-color: $dark-gray
+    color: $white
+    font-size: 1.25rem
+    @media screen and (max-width: 768px)
+      top: -0.75rem
+      margin-top: -0.75rem
+      padding-top: 1rem
+  h3, strong
+    color: $white
+    font-size: 1rem
+    font-weight: 600
+  p, small
+    color: $subtext
+    font-size: 0.875rem
+    font-weight: 400
+    margin-top: 0.35rem
+  div > small
+    display: block
+    text-wrap: balance
+  form, label
+    display: flex
+    flex-wrap: wrap
+    align-items: center
+    gap: 0.5rem
+    font-size: 0.9rem
+    min-width: 0
+  form
+    margin: 1.2rem 0 0.6rem
+  button, input
+    scroll-margin-top: 4rem
+    font: inherit
+    font-weight: 600
+    border: 1px solid $light-gray
+    border-radius: 0.6rem
+    box-sizing: border-box
+    padding: 0.65rem 0.8rem
+    max-width: 100%
+    min-width: 0
+    +focus-ring
+  button
+    background-color: $accent-primary
+    color: $on-accent
+    cursor: pointer
+    &:disabled
+      background-color: $light-gray
+      color: $subtext
+      cursor: default
+  input
+    background-color: $darker-gray
+    color: $white
+
+.provider-switch-periods, .provider-switch-metric
+  display: grid
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr))
+  align-items: center
+  gap: 0.65rem
+  padding: 0.9rem 0
+
+.provider-switch-periods
+  background: $darker-gray
+  padding: 0.9rem
+  border-radius: 0.7rem
+  margin: 1rem 0 0.4rem
+  font-size: 0.9rem
+
+.provider-switch-metric
+  border-bottom: 1px solid $light-gray
+  &:last-of-type
+    margin-bottom: 0.85rem

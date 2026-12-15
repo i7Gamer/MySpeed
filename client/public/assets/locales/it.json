@@ -416,6 +416,24 @@
     "interface_unusable": "L'interfaccia di rete configurata non ha un indirizzo utilizzabile, quindi il test non è stato eseguito."
   },
   "statistics": {
+    "switch": {
+      "title": "Cambio di operatore",
+      "choose": "Seleziona prima una sola destinazione di test nelle statistiche.",
+      "date": "Data del cambio",
+      "run": "Confronta",
+      "window": "Fino a 28 giorni interi prima e dopo, esclusi il giorno del cambio e oggi.",
+      "before": "Prima",
+      "after": "Dopo",
+      "pending": "Nessun giorno completo",
+      "method": "Ogni fascia comune per giorno della settimana e ora ha lo stesso peso. Le medie non dimostrano che il cambio abbia causato la differenza.",
+      "slots": "Fasce confrontabili",
+      "coverage": "Misure confrontate / valide",
+      "spread": "Intervallo delle variazioni per fascia",
+      "sparse": "Servono almeno 3 fasce confrontabili.",
+      "unavailable": "Confronto non disponibile su questo nodo.",
+      "large": "Troppi test da confrontare.",
+      "loading": "Confronto in corso…"
+    },
     "request_errors": {
       "range_too_large": "Questa selezione è troppo ampia. Scegli un periodo più breve o una sola destinazione.",
       "busy": "Le statistiche sono occupate. Riprova tra poco."

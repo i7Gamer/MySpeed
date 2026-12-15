@@ -15,6 +15,7 @@ import { SCOPE_RUN } from '../util/tokenScopes.js';
 import previewReadOnly from '../middlewares/previewReadOnly.js';
 import { ALL_TIME_RANGE, parseDateRange } from '../util/dateRange.js';
 import { resolveTimezone } from '../util/timezone.js';
+import { switchWindow } from '../util/providerSwitch.js';
 import { StatisticsCapacityError } from '../util/statisticsBudget.js';
 import { stripConnectionIdentity } from '../util/connectionIdentity.js';
 import { isUntrustedReader } from '../util/untrustedReader.js';
@@ -262,6 +263,18 @@ app.get("/statistics", password(true), async (req, res) => {
     const timezone = resolveTimezone(req.query);
     if (!timezone.valid) return res.status(400).json({message: timezone.message});
 
+    // A separate, opt-in view of one target. It deliberately uses this read
+    // route to keep the same auth, proxy, rate limit and backpressure behaviour.
+    let plan;
+    if (req.query.switchDate !== undefined) {
+        const target = req.query.target;
+        if (typeof target !== "string" || !(parseTargetParam(target) > 0)
+            || [from, to, points, req.query.range, req.query.compare, req.query.targets].some(v => v !== undefined))
+            return res.status(400).json({message: "A switch comparison needs one target and no other range options"});
+        plan = switchWindow(req.query.switchDate, timezone.zone);
+        if (!plan) return res.status(400).json({message: "Expected a real switch date through today and a named timezone"});
+    }
+
     // Checked ahead of the dates, which the client sends beside it: a parent
     // proxies this request to its nodes, and a node running a version that
     // predates the named range understands only from/to. The window it sends is
@@ -269,7 +282,7 @@ app.get("/statistics", password(true), async (req, res) => {
     // but here the name has to win, or the stand-in would decide what
     // "everything" means and the charts would bucket over a quarter of a century.
     const allTime = req.query.range === ALL_TIME_RANGE;
-    const range = allTime ? null : parseDateRange(from, to, { zone: timezone.zone });
+    const range = allTime || plan ? null : parseDateRange(from, to, { zone: timezone.zone });
 
     if (range && !range.valid) {
         return res.status(400).json({ message: range.message });
@@ -344,6 +357,11 @@ app.get("/statistics", password(true), async (req, res) => {
     const abort = () => controller.abort();
     res.once("close", abort);
     try {
+        if (plan) {
+            const providerSwitch = await tests.listSwitchStatistics(plan, target, controller.signal);
+            if (!controller.signal.aborted) return res.json({providerSwitch});
+            return;
+        }
         const queuedOptions = {...options, signal: controller.signal};
         const payload = targets !== undefined
             ? {byTarget: await tests.listStatisticsByTarget(range, targets.ids, queuedOptions)}
