@@ -160,6 +160,26 @@
     "password_removed": "Se ha eliminado el bloqueo de contraseña y la contraseña establecida.",
     "level": "Cambiar nivel",
     "level_title": "Permisos de los visitantes",
+    "preview": {
+      "next": "Inicios previstos",
+      "usage": "Estimación a 30 días",
+      "rounds": "Rondas",
+      "targets": "Destinos activos",
+      "basis": "Mediana del tráfico por destino y proveedor, incluida la LAN. Los cambios de hora, ajustes y omisiones pueden alterar el uso.",
+      "mode": "Sin estimación: el historial no identifica el modo de iperf3.",
+      "unknown": "Sin estimación. Cada destino necesita tres pruebas programadas recientes con ambos volúmenes.",
+      "offset": "Retraso de 30 s a 5 min. Se omiten las pruebas en horas de silencio.",
+      "partial": "Solo se muestran los inicios fuera de las horas de silencio de los próximos seis años.",
+      "quiet": "Todos los inicios habituales caen en horas de silencio.",
+      "disabled": "Sin destinos activos. Tráfico previsto: 0 B.",
+      "paused": "Pruebas en pausa. Reanúdalas para ver la vista previa.",
+      "invalid": "Introduce cinco campos cron válidos.",
+      "unavailable": "Vista previa no disponible.",
+      "legacy": "Este nodo no ofrece una vista previa completa.",
+      "loading": "Comprobando horario…",
+      "expired": "Vista previa caducada.",
+      "refresh": "Actualizar vista previa"
+    },
     "cron_title": "Ajustar la frecuencia de los tests",
     "cron_next_test": "Próximo test:",
     "custom_cron": "Expresión cron personalizada",
@@ -311,6 +331,14 @@
     "days_ago_many": "{{days}} días"
   },
   "test": {
+    "nearby": {
+      "compare": "Comparar otros destinos",
+      "method": "Resultado más cercano de cada otro destino de este nodo, hasta {{minutes}} minutos antes (−) o después (+) del fallo en el destino n.º {{target}}. El momento por sí solo no indica la causa.",
+      "completed": "Completado",
+      "missing": "Sin resultados en este intervalo",
+      "only": "No hay otros destinos configurados en este nodo.",
+      "unavailable": "Comparación no disponible."
+    },
     "not_available": "Actualmente no hay tests disponibles",
     "not_available_in_range": "No hay tests entre {{from}} y {{to}}",
     "show_all_time": "Mostrar todo el historial",
@@ -388,6 +416,24 @@
     "interface_unusable": "La interfaz de red configurada no tiene una dirección utilizable, por lo que el test no se ejecutó."
   },
   "statistics": {
+    "switch": {
+      "title": "Cambio de proveedor",
+      "choose": "Selecciona primero un solo destino de prueba en las estadísticas.",
+      "date": "Fecha del cambio",
+      "run": "Comparar",
+      "window": "Hasta 28 días completos antes y después, sin incluir el día del cambio ni hoy.",
+      "before": "Antes",
+      "after": "Después",
+      "pending": "Aún no hay un día completo",
+      "method": "Cada franja común de día de la semana y hora tiene el mismo peso. Las medias no demuestran que el cambio haya causado la diferencia.",
+      "slots": "Franjas comparables",
+      "coverage": "Mediciones comparadas / válidas",
+      "spread": "Rango de diferencias por franja",
+      "sparse": "Se necesitan al menos 3 franjas comparables.",
+      "unavailable": "Comparación no disponible en este nodo.",
+      "large": "Demasiadas pruebas para comparar.",
+      "loading": "Comparando…"
+    },
     "request_errors": {
       "range_too_large": "Esta selección es demasiado grande. Elige un periodo más corto o un solo destino.",
       "busy": "Las estadísticas están ocupadas. Vuelve a intentarlo en un momento."
@@ -413,6 +459,24 @@
       "description": "Mostrar hasta {{max}} puntos de datos en lugar de promediarlos",
       "complete": "Ya se muestran todos los tests de este rango",
       "loading": "Cargando la serie completa…"
+    },
+    "report": {
+      "title": "Informe para el proveedor",
+      "print": "Imprimir o guardar como PDF",
+      "local": "Vista previa local. No se envía nada.",
+      "dated": "Pruebas con fecha y hora",
+      "rating": "Cumplimiento del objetivo",
+      "missed": "Objetivo no alcanzado",
+      "insufficient": "No hay suficientes mediciones para indicar las velocidades habituales.",
+      "unrated": "No se pudo evaluar ninguna prueba correcta con respecto a un objetivo.",
+      "grading": "Una prueba alcanza el objetivo si cumple todos los umbrales aplicables: velocidades ≥ {{speed}} % y ping < {{ping}} % de sus respectivos objetivos. Solo cuentan los valores medidos con un objetivo.",
+      "reference": "Objetivos aplicados",
+      "single": "Selecciona un solo destino de prueba, aunque solo uno tenga resultados.",
+      "mismatch": "Los resultados no coinciden con la selección. Actualiza las estadísticas y vuelve a intentarlo.",
+      "blocked": "Permite que la vista previa de impresión se abra en otra pestaña y vuelve a intentarlo.",
+      "history": "Selecciona un periodo que solo incluya pruebas del destino actual.",
+      "unknown": "Este resumen no permite confirmar si se alcanzó el objetivo.",
+      "coverage": "Cada mediana se calcula con las mediciones disponibles de esa métrica. El número de muestras puede variar."
     },
     "export": {
       "button": "Exportar"

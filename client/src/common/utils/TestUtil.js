@@ -1,9 +1,9 @@
 // Percentage of the configured optimum at which a measurement stops counting
 // as good, then as acceptable. Latency is inverted: there, higher is worse.
-const SPEED_GOOD = 75;
+export const SPEED_GOOD = 75;
 const SPEED_FAIR = 30;
 const LATENCY_BAD = 180;
-const LATENCY_FAIR = 130;
+export const LATENCY_FAIR = 130;
 
 // Exported beside storedFigure below: the sentinel and the reader that
 // recognises it are one contract, and a component comparing against a private

@@ -39,6 +39,7 @@ import {
 import PageToolbar from "@/common/components/PageToolbar";
 import ChartModal from "@/common/components/ChartModal";
 import CompareSelect from "@/pages/Statistics/components/CompareSelect";
+import {openProviderReport} from "@/pages/Statistics/components/ProviderReport";
 import {formatDay} from "@/common/utils/FormatUtil";
 import {hasPreviousData} from "@/common/components/Delta/deltas";
 import {previousConnection} from "@/common/utils/TestUtil";
@@ -50,6 +51,7 @@ import AverageChart from "@/pages/Statistics/charts/AverageChart";
 import HourlyChart from "@/pages/Statistics/charts/HourlyChart.jsx";
 import ConsistencyChart from "@/pages/Statistics/charts/ConsistencyChart";
 import TargetCompareChart, {TargetCompareTable} from "@/pages/Statistics/charts/TargetCompareChart";
+import {ProviderSwitch} from "@/pages/Statistics/components/ProviderSwitch";
 import ToggleSwitch from "@/common/components/ToggleSwitch";
 import {crosshairPlugin} from "@/pages/Statistics/crosshairPlugin";
 import i18n, {t} from "i18next";
@@ -225,7 +227,7 @@ export const Statistics = () => {
     // nobody has told what it pays for - both render as no percentage.
     const [config] = useContext(ConfigContext);
     const {historyRevision} = useContext(SpeedtestContext);
-    const {targets, selectedTarget, pageTargetFor} = useContext(TargetsContext);
+    const {targets, selectedTarget, confirmedTarget, pageTargetFor, canSnapshotTargets} = useContext(TargetsContext);
 
     // Which target the page is narrowed to, or null for all of them - the
     // same resolved chip selection the overview reads, so the two pages cannot
@@ -706,6 +708,7 @@ export const Statistics = () => {
        any ordinary width the two share a line and the page keeps a row it was
        spending on whitespace. They separate on their own where they no longer
        fit - see .toolbar-second-row. */
+    const switchComparison = <ProviderSwitch key={JSON.stringify([scopeKey, historyRevision])} node={currentNode}/>;
     const compareRow = dateRange ? (
         <div className="statistics-compare-row">
             {/* The sentence's place, held whether or not there is a sentence.
@@ -770,6 +773,7 @@ export const Statistics = () => {
                         {t("statistics.compare.unsupported")}
                     </p>
                 )}
+                {switchComparison}
             </div>
 
             {/* How far back to look, never how much to look at - so the two
@@ -779,7 +783,7 @@ export const Statistics = () => {
                 of, which is what removed the reset button beside this. */}
             <CompareSelect value={compare} onChange={handleCompareChange}/>
         </div>
-    ) : null;
+    ) : switchComparison;
 
     const toolbar = (
         <PageToolbar
@@ -791,6 +795,11 @@ export const Statistics = () => {
             // All-time carries no range, but the export endpoint takes one -
             // resolveAllTime is that window.
             exportRange={dateRange ?? resolveAllTime()}
+            onProviderReport={!isStale && !loadError && deferredStatistics
+                ? () => openProviderReport(deferredStatistics, {
+                    dateRange, targets, targetFilter, confirmedTarget, gradeLimits, targetsCurrent: canSnapshotTargets()
+                })
+                : null}
             aside={compareRow}
         />
     );

@@ -160,6 +160,26 @@
     "password_removed": "Die Passwortsperre wurde aufgehoben und das festgelegte Passwort wurde entfernt.",
     "level": "Stufe ändern",
     "level_title": "Rechte für Besucher",
+    "preview": {
+      "next": "Geplante Starts",
+      "usage": "Schätzung für 30 Tage",
+      "rounds": "Durchläufe",
+      "targets": "Aktive Ziele",
+      "basis": "Median je Ziel und Anbieter, inkl. LAN. Ausfälle, Zeitumstellung und Einstellungen können den Verbrauch verändern.",
+      "mode": "Keine Schätzung: Der iperf3-Modus ist im Verlauf nicht erfasst.",
+      "unknown": "Keine Schätzung. Pro Ziel sind drei aktuelle, geplante Tests mit beiden Datenmengen nötig.",
+      "offset": "Der Start kann sich um 30 Sekunden bis 5 Minuten verzögern und in Ruhezeiten entfallen.",
+      "partial": "Angezeigt werden nur Starts ausserhalb der Ruhezeit in den nächsten sechs Jahren.",
+      "quiet": "Alle regulären Starts liegen in der Ruhezeit.",
+      "disabled": "Keine aktiven Ziele. Geplanter Verbrauch: 0 B.",
+      "paused": "Tests pausiert. Für die Vorschau fortsetzen.",
+      "invalid": "Fünf gültige Cron-Felder eingeben.",
+      "unavailable": "Keine Vorschau für diesen Zeitplan möglich.",
+      "legacy": "Dieser Knoten bietet keine vollständige Vorschau.",
+      "loading": "Zeitplan wird geprüft…",
+      "expired": "Vorschau abgelaufen.",
+      "refresh": "Vorschau aktualisieren"
+    },
     "cron_title": "Test-Häufigkeit einstellen",
     "cron_next_test": "Nächster Test:",
     "custom_cron": "Eigener Cron-Ausdruck",
@@ -306,6 +326,14 @@
     "days_ago_other": "{{days}} Tagen"
   },
   "test": {
+    "nearby": {
+      "compare": "Andere Ziele vergleichen",
+      "method": "Jeweils das nächste Ergebnis der anderen Ziele auf diesem Knoten, bis zu {{minutes}} Minuten vor (−) oder nach (+) dem Fehler bei Ziel #{{target}}. Die Zeiten allein zeigen nicht die Ursache.",
+      "completed": "Abgeschlossen",
+      "missing": "Kein Ergebnis in diesem Zeitraum",
+      "only": "Auf diesem Knoten ist kein weiteres Ziel eingerichtet.",
+      "unavailable": "Vergleich nicht verfügbar."
+    },
     "not_available": "Es liegen aktuell keine Tests vor",
     "not_available_in_range": "Keine Tests zwischen {{from}} und {{to}}",
     "show_all_time": "Gesamten Zeitraum anzeigen",
@@ -382,6 +410,24 @@
     "interface_unusable": "Die eingestellte Netzwerkschnittstelle hat keine nutzbare Adresse, daher lief der Test nicht."
   },
   "statistics": {
+    "switch": {
+      "title": "Anbieterwechsel",
+      "choose": "Wähle in der Statistik zuerst ein einzelnes Testziel aus.",
+      "date": "Wechseldatum",
+      "run": "Vergleichen",
+      "window": "Bis zu 28 volle Tage davor und danach, ohne den Wechseltag und den heutigen Tag.",
+      "before": "Vorher",
+      "after": "Nachher",
+      "pending": "Noch kein voller Tag",
+      "method": "Jede gemeinsame Kombination aus Wochentag und Stunde zählt gleich. Die Mittelwerte belegen nicht, dass der Wechsel die Ursache war.",
+      "slots": "Vergleichbare Zeitfenster",
+      "coverage": "Verglichene / gültige Messwerte",
+      "spread": "Spannweite der Änderungen je Zeitfenster",
+      "sparse": "Mindestens 3 vergleichbare Zeitfenster nötig.",
+      "unavailable": "Vergleich auf diesem Knoten nicht verfügbar.",
+      "large": "Zu viele Tests für den Vergleich.",
+      "loading": "Vergleiche…"
+    },
     "request_errors": {
       "range_too_large": "Diese Auswahl ist zu groß. Wähle einen kürzeren Zeitraum oder ein einzelnes Testziel.",
       "busy": "Die Statistik ist gerade ausgelastet. Versuche es gleich noch einmal."
@@ -407,6 +453,24 @@
       "description": "Bis zu {{max}} Datenpunkte anzeigen, statt sie zu mitteln",
       "complete": "In diesem Zeitraum werden bereits alle Tests angezeigt",
       "loading": "Vollständige Datenreihe wird geladen…"
+    },
+    "report": {
+      "title": "Bericht für den Anbieter",
+      "print": "Drucken oder als PDF speichern",
+      "local": "Lokale Vorschau. Es wird nichts versendet.",
+      "dated": "Tests mit Zeitstempel",
+      "rating": "Zielerreichung",
+      "missed": "Ziel verfehlt",
+      "insufficient": "Zu wenige Messungen für typische Geschwindigkeiten.",
+      "unrated": "Kein erfolgreicher Test liess sich anhand eines Zielwerts beurteilen.",
+      "grading": "Ein Test erreicht sein Ziel, wenn alle anwendbaren Schwellen eingehalten sind: Geschwindigkeit ≥ {{speed}} % und Ping < {{ping}} % des jeweiligen Zielwerts. Nur Messwerte mit Zielwert zählen.",
+      "reference": "Verwendete Zielwerte",
+      "single": "Wähle ein einzelnes Testziel aus, auch wenn nur eines Ergebnisse hat.",
+      "mismatch": "Die Ergebnisse passen nicht zur Auswahl. Lade die Statistik neu und versuche es nochmals.",
+      "blocked": "Erlaube einen neuen Tab für die Druckvorschau und versuche es nochmals.",
+      "history": "Wähle einen Zeitraum, der nur Tests deines aktuellen Testziels enthält.",
+      "unknown": "Die Zielerreichung lässt sich mit dieser Zusammenfassung nicht bestätigen.",
+      "coverage": "Jeder Median beruht auf den verfügbaren Messwerten der jeweiligen Kennzahl. Die Anzahl kann variieren."
     },
     "export": {
       "button": "Exportieren"

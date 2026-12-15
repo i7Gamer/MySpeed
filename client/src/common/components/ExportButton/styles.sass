@@ -64,6 +64,13 @@
   left: 0
   +dropdown-menu
 
+  // The report's translated label needs more space than CSV and JSON.
+  &[data-report]
+    left: auto
+    width: min(15rem, 80vw)
+    box-sizing: border-box
+    overflow-wrap: anywhere
+
 +dropdown-fade-in
 
 // A real button now, so the styling one arrives with is cleared here. width is

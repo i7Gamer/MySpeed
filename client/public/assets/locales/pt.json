@@ -160,6 +160,26 @@
     "password_removed": "O bloqueio de senha foi removido e a senha definida foi removida.",
     "level": "Alterar nível",
     "level_title": "Direitos para visitantes",
+    "preview": {
+      "next": "Inícios previstos",
+      "usage": "Estimativa para 30 dias",
+      "rounds": "Rondas",
+      "targets": "Destinos ativos",
+      "basis": "Tráfego mediano por destino e fornecedor, incluindo a LAN. Testes ignorados, mudanças de hora e ajustes podem alterar o total.",
+      "mode": "Sem estimativa: o histórico não identifica o modo iperf3.",
+      "unknown": "Sem estimativa. São necessários três testes agendados recentes por destino com os dois volumes.",
+      "offset": "Atraso de 30 s a 5 min. Os testes no horário de silêncio são ignorados.",
+      "partial": "Só são mostrados os inícios fora do horário de silêncio nos próximos seis anos.",
+      "quiet": "Todos os inícios normais coincidem com o horário de silêncio.",
+      "disabled": "Sem destinos ativos. Tráfego previsto: 0 B.",
+      "paused": "Testes em pausa. Retome para ver a prévia.",
+      "invalid": "Introduza cinco campos cron válidos.",
+      "unavailable": "Prévia indisponível.",
+      "legacy": "Este nó não tem prévia completa.",
+      "loading": "A verificar horário…",
+      "expired": "Prévia expirada.",
+      "refresh": "Atualizar prévia"
+    },
     "cron_title": "Definir frequência de teste",
     "cron_next_test": "Próximo Teste:",
     "custom_cron": "Expressão cron personalizada",
@@ -311,6 +331,14 @@
     "days_ago_many": "{{days}} dias"
   },
   "test": {
+    "nearby": {
+      "compare": "Comparar outros destinos",
+      "method": "Resultado mais próximo de cada outro destino deste nó, até {{minutes}} minutos antes (−) ou depois (+) da falha no destino n.º {{target}}. Os horários por si só não identificam a causa.",
+      "completed": "Concluído",
+      "missing": "Sem resultados neste intervalo",
+      "only": "Nenhum outro destino está configurado neste nó.",
+      "unavailable": "Comparação indisponível."
+    },
     "not_available": "No momento, não há testes disponíveis",
     "not_available_in_range": "Nenhum teste entre {{from}} e {{to}}",
     "show_all_time": "Mostrar todo o histórico",
@@ -388,6 +416,24 @@
     "interface_unusable": "A interface de rede configurada não tem um endereço utilizável, por isso o teste não foi executado."
   },
   "statistics": {
+    "switch": {
+      "title": "Mudança de fornecedor",
+      "choose": "Selecione primeiro um único destino de teste nas estatísticas.",
+      "date": "Data da mudança",
+      "run": "Comparar",
+      "window": "Até 28 dias completos antes e depois, excluindo o dia da mudança e o dia de hoje.",
+      "before": "Antes",
+      "after": "Depois",
+      "pending": "Ainda não há um dia completo",
+      "method": "Cada combinação comum de dia da semana e hora tem o mesmo peso. As médias não provam que a mudança causou a diferença.",
+      "slots": "Períodos comparáveis",
+      "coverage": "Medições comparadas / válidas",
+      "spread": "Intervalo das diferenças por período",
+      "sparse": "São precisos pelo menos 3 períodos comparáveis.",
+      "unavailable": "Comparação indisponível neste nó.",
+      "large": "Demasiados testes para comparar.",
+      "loading": "A comparar…"
+    },
     "request_errors": {
       "range_too_large": "Esta seleção é demasiado grande. Escolha um período mais curto ou um só destino.",
       "busy": "As estatísticas estão ocupadas. Tente de novo daqui a instantes."
@@ -413,6 +459,24 @@
       "description": "Mostrar até {{max}} pontos de dados em vez de tirar a média",
       "complete": "Todos os testes deste período já estão sendo mostrados",
       "loading": "Carregando a série completa…"
+    },
+    "report": {
+      "title": "Relatório para o provedor",
+      "print": "Imprimir ou salvar como PDF",
+      "local": "Prévia local. Nada é enviado.",
+      "dated": "Testes com data e hora",
+      "rating": "Cumprimento da meta",
+      "missed": "Meta não atingida",
+      "insufficient": "Não há medições suficientes para indicar as velocidades habituais.",
+      "unrated": "Nenhum teste bem-sucedido pôde ser avaliado em relação a uma meta.",
+      "grading": "Um teste atinge a meta se cumprir todos os limites aplicáveis: velocidades ≥ {{speed}}% e ping < {{ping}}% das metas correspondentes. Só contam valores medidos com uma meta.",
+      "reference": "Metas aplicadas",
+      "single": "Escolha um único destino de teste, mesmo que só um tenha resultados.",
+      "mismatch": "Os resultados não correspondem à seleção. Atualize as estatísticas e tente novamente.",
+      "blocked": "Permita uma nova aba para a visualização de impressão e tente novamente.",
+      "history": "Escolha um período que contenha apenas testes do destino atual.",
+      "unknown": "Este resumo não permite confirmar se a meta foi atingida.",
+      "coverage": "Cada mediana usa as medições disponíveis para essa métrica. O número de amostras pode variar."
     },
     "export": {
       "button": "Exportar"

@@ -1,11 +1,26 @@
 import express from 'express';
+import { rateLimit } from 'express-rate-limit';
+import { routeLimitOptions } from '../middlewares/rateLimit.js';
 import * as config from '../controller/config.js';
 import password from '../middlewares/password.js';
 import previewReadOnly from '../middlewares/previewReadOnly.js';
 import { isUntrustedReader } from '../util/untrustedReader.js';
 import { isPreviewInstance } from '../util/previewMode.js';
+import { previewSchedule } from '../controller/schedulePreview.js';
 
 const app = express.Router();
+
+// Preview is debounced, not polled. Bound repeated edits per client before
+// authentication, independently of the two concurrent forecasts allowed.
+const previewLimit = rateLimit(routeLimitOptions(60));
+
+// Operator-only, like the schedule editor. POST keeps draft rules out of
+// URLs and intermediary caches. No writes, timer changes or test starts.
+app.post("/schedulePreview", previewLimit, password(false), previewReadOnly, async (req, res) => {
+    const preview = await previewSchedule(req.body?.cron, () => res.destroyed);
+    if (!res.destroyed)
+        res.status(preview.state === "busy" ? 503 : 200).set("Cache-Control", "no-store").json(preview);
+});
 
 /**
  * What a caller who is not the operator is not told about the instance.

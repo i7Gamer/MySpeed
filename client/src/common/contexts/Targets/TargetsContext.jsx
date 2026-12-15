@@ -1,6 +1,7 @@
-import {createContext, useCallback, useContext, useEffect, useMemo, useRef, useState} from "react";
+import {createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState} from "react";
 import {jsonRequest} from "@/common/utils/RequestUtil";
 import {ConfigContext} from "@/common/contexts/Config";
+import {isLocalNode} from "@/common/contexts/Node/nodeSelection";
 import {NodeContext} from "@/common/contexts/Node";
 import {PreferencesContext} from "@/common/contexts/Preferences";
 import {chipIsStale, NO_SELECTION, pageTarget, queryTargetId, selectedTargetId} from "@/common/utils/TargetUtil";
@@ -32,6 +33,8 @@ export const TargetsProvider = ({children}) => {
     // null while the first fetch is in flight, and again whenever the instance
     // being looked at changes.
     const [targets, setTargets] = useState(null);
+    const [targetSnapshot, setTargetSnapshot] = useState(null);
+    const liveSnapshot = useRef(null);
     /**
      * Which instance the list above was fetched from.
      *
@@ -88,22 +91,36 @@ export const TargetsProvider = ({children}) => {
      */
     const everHadTargets = useRef(false);
 
-    const reloadTargets = useCallback(async () => {
+    const activeReload = useRef(null);
+    const reloadTargets = useCallback(async function reloadForNode() {
+        const active = activeReload.current;
+        if (active?.run !== reloadForNode) {
+            // A save can finish after leaving and revisiting this same node.
+            // Invalidate through the current visit, never through an old response.
+            if (active && active.node === currentNode) return active.run();
+            return;
+        }
         const generation = ++requestGeneration.current;
-        const superseded = () => generation !== requestGeneration.current;
+        const superseded = () => activeReload.current?.run !== reloadForNode ||
+            generation !== requestGeneration.current;
 
         // An answer is due again, so the optimistic filter is allowed again -
         // see targetsFailed. Already false on a first load, where React drops
         // the identical write rather than rendering for it.
         setTargetsFailed(false);
+        liveSnapshot.current = null;
+        setTargetSnapshot(null);
 
         try {
-            const rows = await jsonRequest("/targets");
+            const rows = await jsonRequest("/targets", {}, {node: currentNode ?? 0});
             if (superseded()) return;
 
             const list = Array.isArray(rows) ? rows : [];
             if (list.length > 0) everHadTargets.current = true;
 
+            const snapshot = {list, node: currentNode};
+            liveSnapshot.current = snapshot;
+            setTargetSnapshot(snapshot);
             setTargets(list);
         } catch {
             /*
@@ -128,7 +145,12 @@ export const TargetsProvider = ({children}) => {
              */
             if (!superseded()) setTargetsFailed(true);
         }
-    }, []);
+    }, [currentNode]);
+
+    useLayoutEffect(() => {
+        activeReload.current = {node: currentNode, run: reloadTargets};
+        return () => { activeReload.current = null; };
+    }, [currentNode, reloadTargets]);
 
     // The config fetch is what signals a reachable, authenticated instance -
     // narrowed to its emptiness deliberately, because the object's identity
@@ -223,6 +245,10 @@ export const TargetsProvider = ({children}) => {
          */
         const answerPending = targets === null && !targetsFailed;
 
+        const targetsReadyFor = node => targetSnapshot !== null && targetSnapshot.list === list &&
+            String(isLocalNode(node) ? 0 : node) ===
+                String(isLocalNode(targetSnapshot.node) ? 0 : targetSnapshot.node);
+
         return {
             /**
              * Whether the list is an answer rather than a placeholder.
@@ -241,6 +267,8 @@ export const TargetsProvider = ({children}) => {
              */
             loaded: targets !== null,
             targets: list,
+            targetsReadyFor,
+            canSnapshotTargets: (node = currentNode) => targetsReadyFor(node) && liveSnapshot.current === targetSnapshot,
             byId: Object.fromEntries(list.map((target) => [target.id, target])),
             /**
              * The chip selection, resolved once here rather than in each of the
@@ -290,7 +318,7 @@ export const TargetsProvider = ({children}) => {
             selectionFor: (id) => ({selectedTarget: id, selectedTargetNode: currentNode ?? null}),
             reloadTargets
         };
-    }, [targets, targetsFailed, preferences, currentNode, reloadTargets]);
+    }, [targets, targetsFailed, targetSnapshot, preferences, currentNode, reloadTargets]);
 
     return (
         <TargetsContext.Provider value={value}>

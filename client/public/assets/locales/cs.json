@@ -160,6 +160,26 @@
     "password_removed": "Zámek heslem byl odstraněn a nastavené heslo bylo odebráno.",
     "level": "Změnit úroveň",
     "level_title": "Práva návštěvníků",
+    "preview": {
+      "next": "Plánovaná spuštění",
+      "usage": "Odhad na 30 dní",
+      "rounds": "Kola",
+      "targets": "Aktivní cíle",
+      "basis": "Medián přenosu podle cíle a poskytovatele včetně LAN. Vynechané testy, změny času a nastavení mohou spotřebu ovlivnit.",
+      "mode": "Bez odhadu: historie neuvádí režim iperf3.",
+      "unknown": "Odhad není k dispozici. Každý cíl vyžaduje tři nedávné plánované testy s oběma počty bajtů.",
+      "offset": "Spuštění se může zpozdit o 30 s až 5 min. V době klidu se test přeskočí.",
+      "partial": "Zobrazeny jsou jen termíny mimo dobu klidu v příštích šesti letech.",
+      "quiet": "Všechny běžné časy spadají do doby klidu.",
+      "disabled": "Žádné aktivní cíle. Plánovaný přenos: 0 B.",
+      "paused": "Testy jsou pozastaveny. Obnovte je pro zobrazení náhledu.",
+      "invalid": "Zadejte pět platných polí cron.",
+      "unavailable": "Náhled plánu není k dispozici.",
+      "legacy": "Tento uzel nemá úplný náhled.",
+      "loading": "Kontrola plánu…",
+      "expired": "Náhled vypršel.",
+      "refresh": "Obnovit náhled"
+    },
     "cron_title": "Nastavit frekvenci testů",
     "cron_next_test": "Další test:",
     "custom_cron": "Vlastní výraz cron",
@@ -334,6 +354,14 @@
     "days_ago_many": "{{days}} dny"
   },
   "test": {
+    "nearby": {
+      "compare": "Porovnat ostatní cíle",
+      "method": "Nejbližší výsledek každého dalšího cíle v tomto uzlu, nejvýše {{minutes}} minut před (−) nebo po (+) chybě u cíle č. {{target}}. Samotný čas příčinu neurčuje.",
+      "completed": "Dokončeno",
+      "missing": "V tomto období není žádný výsledek",
+      "only": "Na tomto uzlu nejsou nastaveny žádné další cíle.",
+      "unavailable": "Porovnání není k dispozici."
+    },
     "not_available": "Momentálně nejsou k dispozici žádné testy",
     "not_available_in_range": "Žádné testy mezi {{from}} a {{to}}",
     "show_all_time": "Zobrazit celou historii",
@@ -412,6 +440,24 @@
     "interface_unusable": "Nastavené síťové rozhraní nemá použitelnou adresu, takže test neproběhl."
   },
   "statistics": {
+    "switch": {
+      "title": "Změna poskytovatele",
+      "choose": "Ve statistikách nejprve vyberte jediný cíl testu.",
+      "date": "Datum změny",
+      "run": "Porovnat",
+      "window": "Až 28 celých dní před změnou a po ní, bez dne změny a dneška.",
+      "before": "Před",
+      "after": "Po",
+      "pending": "Zatím žádný celý den",
+      "method": "Každá společná kombinace dne v týdnu a hodiny má stejnou váhu. Průměry nedokazují, že rozdíl způsobila změna poskytovatele.",
+      "slots": "Srovnatelné časové úseky",
+      "coverage": "Porovnaná / platná měření",
+      "spread": "Rozpětí rozdílů podle úseků",
+      "sparse": "Jsou potřeba alespoň 3 srovnatelné úseky.",
+      "unavailable": "Porovnání není na tomto uzlu dostupné.",
+      "large": "Příliš mnoho testů k porovnání.",
+      "loading": "Porovnávání…"
+    },
     "request_errors": {
       "range_too_large": "Tento výběr je příliš velký. Zvolte kratší období nebo jeden cíl.",
       "busy": "Statistiky jsou právě vytížené. Zkuste to za chvíli."
@@ -437,6 +483,24 @@
       "description": "Zobrazit až {{max}} datových bodů místo jejich průměrování",
       "complete": "Všechny testy v tomto rozsahu jsou již zobrazeny",
       "loading": "Načítání celé řady…"
+    },
+    "report": {
+      "title": "Zpráva pro poskytovatele",
+      "print": "Vytisknout nebo uložit jako PDF",
+      "local": "Místní náhled. Nic se neodesílá.",
+      "dated": "Testy s časovým razítkem",
+      "rating": "Vyhodnocení cílů",
+      "missed": "Cíl nesplněn",
+      "insufficient": "Nedostatek měření pro určení obvyklé rychlosti.",
+      "unrated": "Žádný úspěšný test nelze vyhodnotit vůči cíli.",
+      "grading": "Test splní cíl, pokud vyhoví všem platným prahům: rychlosti ≥ {{speed}} % a ping < {{ping}} % příslušných cílových hodnot. Počítají se jen naměřené hodnoty se zadaným cílem.",
+      "reference": "Použité cílové hodnoty",
+      "single": "Vyberte jeden cíl testování, i když má výsledky jen jeden.",
+      "mismatch": "Výsledky neodpovídají výběru. Obnovte statistiky a zkuste to znovu.",
+      "blocked": "Povolte novou kartu s náhledem tisku a zkuste to znovu.",
+      "history": "Vyberte období obsahující pouze testy aktuálního cíle.",
+      "unknown": "Z tohoto souhrnu nelze potvrdit splnění cíle.",
+      "coverage": "Každý medián vychází z dostupných měření dané veličiny. Počty měření se mohou lišit."
     },
     "export": {
       "button": "Export"

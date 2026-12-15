@@ -1,7 +1,6 @@
 import { mapFixed, mapRounded } from './helpers.js';
 import { localWallClock, serverZone, zoneFromOffset } from './timezone.js';
 import { isFailedTest, measuredPing, usableFigure } from './testOutcome.js';
-import { metricValue } from './metricValue.js';
 import { targetMetOver } from './targetLimits.js';
 import { viewerFacingError } from './connectionIdentity.js';
 
@@ -59,59 +58,33 @@ const SPEED_DECIMALS = 2;
 
 const round = (value, decimals = SPEED_DECIMALS) => parseFloat(value.toFixed(decimals));
 
-/**
- * The readable measurements of a stored population, as numbers.
- *
- * Through metricValue, and once, at the boundary. The corruption a database
- * actually delivers is non-numeric text - a live run once stored the literal
- * string "NaN", which turned `total + value` into concatenation and a 200 Mbit
- * average into 8.6e13 - and metricValue refuses it. The numeric-string reading
- * beside that is the defensive half of the same contract: both backends
- * coerce well-formed digits at write for these DOUBLE columns, so no current
- * row arrives spelt "42" - but metricValue is the judgement Prometheus and the
- * recommendation sample lean on, and a second predicate here is how two
- * surfaces on one page came to disagree about one row. A filter inside each
- * formula instead of one out here also gave the mean and the spread two
- * different populations - a coercible string was missing from the mean while
- * Math.pow folded it, squared, into the deviations.
- *
- * Every gate and formula below runs on this cleaned array, so a length is
- * always the length of what the arithmetic actually saw.
- */
-const readings = (values) => {
-    const numbers = [];
-    for (const value of values) {
-        const reading = metricValue(value);
-        if (reading !== null) numbers.push(reading);
-    }
-    return numbers;
+// The row readers have already cleaned each measurement at append(). Copy
+// only a success's real values, in arrival order, into this call's scratch.
+// A view must be consumed before filling the same storage for another column.
+const collect = (values, scratch) => {
+    let count = 0;
+    for (const value of values) scratch[count++] = value;
+    if (count > scratch.length) throw new RangeError("Reading workspace exhausted");
+    return scratch.subarray(0, count);
 };
 
-// The plain mean of a readings() population. The filter this used to carry
-// moved up into readings, where it runs once - inside the reducer it ran again
-// for every derived figure, and standardDeviation's two passes filtered
-// different populations.
-const average = (values) => values.reduce((total, value) => total + value, 0) / values.length;
+const average = (values) => {
+    let total = 0;
+    for (const value of values) total += value;
+    return total / values.length;
+};
 
-// Null when nothing was readable: an empty set has no mean, and a bucket
-// holding only corrupt rows is the same absence wearing data's shape.
-const averageOrNull = (values, transform = round) => {
-    const numbers = readings(values);
-    return numbers.length > 0 ? transform(average(numbers)) : null;
+const averageOrNull = (values) => {
+    const running = tally();
+    for (const value of values) add(running, value);
+    return meanOrNull(running);
 };
 
 // round() reads .toFixed off its argument, so an absent value has to be carried
 // through rather than handed to it.
 const roundOrNull = (value, decimals) => value === null ? null : round(value, decimals);
 
-// Two *readable* values or more, which consistencyScore below is what
-// guarantees - it is the only caller, it cleans through readings() first, and
-// it answers anything shorter than two of those with nulls before reaching
-// here. So the mean and the deviations run on one and the same population. This used to carry its own guards for an empty list and a single value,
-// and they were right up until that gate moved: a lone reading was answered
-// with 0, which the score then read as a flawlessly steady line. Left in place
-// afterwards they were unreachable, and worse, they described a policy the
-// caller had already overruled.
+// Both passes use exactly the same cleaned values, in the same order.
 const standardDeviation = (values, mean) => {
     let squaredDistances = 0;
     for (const value of values) squaredDistances += Math.pow(value - mean, 2);
@@ -119,7 +92,7 @@ const standardDeviation = (values, mean) => {
 };
 
 const median = (values) => {
-    const sorted = [...values].sort((a, b) => a - b);
+    const sorted = values.sort();
     const half = Math.floor(sorted.length / 2);
 
     return sorted.length % 2 === 1 ? sorted[half] : (sorted[half - 1] + sorted[half]) / 2;
@@ -152,14 +125,15 @@ const medianAbsoluteDeviation = (values) => {
     if (values.length < 2) return null;
 
     const middle = median(values);
-    return median(values.map(value => Math.abs(value - middle)));
+    for (let i = 0; i < values.length; i++) values[i] = Math.abs(values[i] - middle);
+    return median(values);
 };
 
 // The score is presented as a percentage, but the formula is unbounded below:
 // once the standard deviation exceeds the mean it goes negative, and a single
 // outlier among a few slow tests is enough. "-240% consistent" is not a reading
 // anyone can act on, so it is clamped to the range it claims to be in.
-const consistencyScore = (values) => {
+const consistencyScore = (numbers) => {
     // Nothing measured is not the same as measured and perfect. This used to
     // fall through to 100% whenever the mean was not above zero - which includes
     // having no successful tests to take a mean of - so a day on which every
@@ -172,13 +146,6 @@ const consistencyScore = (values) => {
     // zero across two is a real reading and still scores a hundred. A day on
     // which the line dropped and every test but one failed is exactly when this
     // card is read, and exactly when it was most confident.
-    // The cleaned population, and the gate asks it rather than the raw rows.
-    // Counting rows the arithmetic then dropped let two corrupt rows through
-    // to a mean of nothing - NaN > 0 is false, so the fallback scored the
-    // emptiness a flawless 100 - and one readable row beside one corrupt was
-    // precisely the lone-reading overclaim described above, back through a
-    // side door.
-    const numbers = readings(values);
     if (numbers.length < 2) return {stdDev: null, consistency: null};
 
     const mean = average(numbers);
@@ -466,14 +433,12 @@ export class StatisticsColumns {
     }
 
     /** The readings of one column over the successes that measured it, in arrival order. */
-    successReadings(column) {
-        const values = [];
+    *successReadings(column) {
         const readings = this[column];
         for (let index = 0; index < this.#length; index++) {
             if (this.failed[index] === FAILED || Number.isNaN(readings[index])) continue;
-            values.push(readings[index]);
+            yield readings[index];
         }
-        return values;
     }
 }
 
@@ -485,7 +450,7 @@ export const columnsOf = (entries) => {
 };
 
 // A running mean, folded in the order the values arrive - the same sum the
-// average() reducer takes over the same values in the same order.
+// average() takes over the same values in the same order.
 const tally = () => ({total: 0, count: 0});
 const add = (running, value) => {
     if (value === null) return;
@@ -870,6 +835,9 @@ export const statisticsOver = (columns, {from, to}, options = {}) => {
         ? fullSeries(columns, sorted, errorText)
         : downsampledSeries(columns, sorted, from, to, targetPoints, errorText);
 
+    // One private buffer per aggregation. Only this scratch is sorted; the
+    // original columns and timeline still feed every other figure unchanged.
+    const scratch = new Float64Array(columns.succeeded);
     const pings = columns.successReadings("ping");
     const jitters = columns.successReadings("jitter");
     const week = options.weekdayHours === true ? Array(7 * HOURS_PER_DAY).fill(null) : null;
@@ -889,11 +857,11 @@ export const statisticsOver = (columns, {from, to}, options = {}) => {
         // reads the success's cleaned reading, so a fabricated zero ping, an
         // imported -1 placeholder and corrupt text are all left out, as the
         // chart leaves them out.
-        ping: mapFixed(columns.successes(), "ping"),
-        jitter: mapFixed(columns.successes(), "jitter"),
-        download: mapFixed(columns.successes(), "download", usableFigure),
-        upload: mapFixed(columns.successes(), "upload", usableFigure),
-        time: mapRounded(columns.successes(), "time", usableFigure),
+        ping: mapFixed(columns.successes(), "ping", usableFigure, scratch),
+        jitter: mapFixed(columns.successes(), "jitter", usableFigure, scratch),
+        download: mapFixed(columns.successes(), "download", usableFigure, scratch),
+        upload: mapFixed(columns.successes(), "upload", usableFigure, scratch),
+        time: mapRounded(columns.successes(), "time", usableFigure, scratch),
         // Over the entries rather than the successes: the figure is about
         // traffic, not about outcomes, and a failure that moved data still
         // moved it. Null when no row measured either direction, because
@@ -922,12 +890,12 @@ export const statisticsOver = (columns, {from, to}, options = {}) => {
             }))
         }),
         consistency: {
-            download: consistencyScore(columns.successReadings("download")),
-            upload: consistencyScore(columns.successReadings("upload")),
+            download: consistencyScore(collect(columns.successReadings("download"), scratch)),
+            upload: consistencyScore(collect(columns.successReadings("upload"), scratch)),
             ping: {
                 // `deviation`, not `stdDev` like the speeds above: this figure
                 // is read directly by a person - so it is the median kind.
-                deviation: roundOrNull(medianAbsoluteDeviation(pings)),
+                deviation: roundOrNull(medianAbsoluteDeviation(collect(pings, scratch))),
                 jitter: averageOrNull(jitters)
             },
             // The aggregate over every success, the trend over the ones that

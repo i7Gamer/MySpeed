@@ -1,9 +1,12 @@
 import express from 'express';
+import { rateLimit } from 'express-rate-limit';
+import { routeLimitOptions } from '../middlewares/rateLimit.js';
 import * as tests from '../controller/speedtests.js';
 import * as pauseController from '../controller/pause.js';
 import * as config from '../controller/config.js';
 import * as testTask from '../tasks/speedtest.js';
 import * as targets from '../controller/targets.js';
+import { nearbyTests } from '../controller/nearbyTests.js';
 import * as connectionChanges from '../controller/connectionChanges.js';
 import { isPreviewInstance } from '../util/previewMode.js';
 import password from '../middlewares/password.js';
@@ -12,6 +15,7 @@ import { SCOPE_RUN } from '../util/tokenScopes.js';
 import previewReadOnly from '../middlewares/previewReadOnly.js';
 import { ALL_TIME_RANGE, parseDateRange } from '../util/dateRange.js';
 import { resolveTimezone } from '../util/timezone.js';
+import { switchWindow } from '../util/providerSwitch.js';
 import { StatisticsCapacityError } from '../util/statisticsBudget.js';
 import { stripConnectionIdentity } from '../util/connectionIdentity.js';
 import { isUntrustedReader } from '../util/untrustedReader.js';
@@ -259,6 +263,18 @@ app.get("/statistics", password(true), async (req, res) => {
     const timezone = resolveTimezone(req.query);
     if (!timezone.valid) return res.status(400).json({message: timezone.message});
 
+    // A separate, opt-in view of one target. It deliberately uses this read
+    // route to keep the same auth, proxy, rate limit and backpressure behaviour.
+    let plan;
+    if (req.query.switchDate !== undefined) {
+        const target = req.query.target;
+        if (typeof target !== "string" || !(parseTargetParam(target) > 0)
+            || [from, to, points, req.query.range, req.query.compare, req.query.targets].some(v => v !== undefined))
+            return res.status(400).json({message: "A switch comparison needs one target and no other range options"});
+        plan = switchWindow(req.query.switchDate, timezone.zone);
+        if (!plan) return res.status(400).json({message: "Expected a real switch date through today and a named timezone"});
+    }
+
     // Checked ahead of the dates, which the client sends beside it: a parent
     // proxies this request to its nodes, and a node running a version that
     // predates the named range understands only from/to. The window it sends is
@@ -266,7 +282,7 @@ app.get("/statistics", password(true), async (req, res) => {
     // but here the name has to win, or the stand-in would decide what
     // "everything" means and the charts would bucket over a quarter of a century.
     const allTime = req.query.range === ALL_TIME_RANGE;
-    const range = allTime ? null : parseDateRange(from, to, { zone: timezone.zone });
+    const range = allTime || plan ? null : parseDateRange(from, to, { zone: timezone.zone });
 
     if (range && !range.valid) {
         return res.status(400).json({ message: range.message });
@@ -343,6 +359,11 @@ app.get("/statistics", password(true), async (req, res) => {
     const abort = () => controller.abort();
     res.once("close", abort);
     try {
+        if (plan) {
+            const providerSwitch = await tests.listSwitchStatistics(plan, target, controller.signal);
+            if (!controller.signal.aborted) return res.json({providerSwitch});
+            return;
+        }
         const queuedOptions = {...options, signal: controller.signal};
         const payload = targets !== undefined
             ? {byTarget: await tests.listStatisticsByTarget(range, targets.ids, queuedOptions)}
@@ -635,6 +656,35 @@ const CONNECTIONS_DEMO_MESSAGE = "For privacy reasons, the connection log is not
 
 app.get("/connections", password(false), previewReadOnly.blocking(CONNECTIONS_DEMO_MESSAGE), async (req, res) => {
     res.json(await connectionChanges.listChanges());
+});
+
+// One interactive comparison per second sustained, independently of the
+// statistics page. Charge before authentication, across all test IDs.
+const nearbyLimit = rateLimit(routeLimitOptions(60));
+
+// Same read access as the test itself. Only numeric target IDs, recorded
+// times and outcomes leave this route, including for the operator.
+app.get("/:id/nearby", nearbyLimit, password(true), async (req, res) => {
+    res.set("Cache-Control", "no-store");
+    const id = parseTargetParam(req.params.id);
+    if (!id || Object.keys(req.query).length)
+        return res.status(400).json({message: "Provide a positive test ID only"});
+
+    const controller = new AbortController();
+    const abort = () => controller.abort();
+    res.once("close", abort);
+    try {
+        const result = await nearbyTests(id, MAX_BATCH_TARGETS, controller.signal);
+        if (controller.signal.aborted) return;
+        if (!result) return res.status(404).json({message: "No comparable failed test"});
+        return res.json(result);
+    } catch (error) {
+        if (controller.signal.aborted) return;
+        if (!(error instanceof StatisticsCapacityError)) throw error;
+        return res.status(error.status).json({message: "Comparison unavailable"});
+    } finally {
+        res.off("close", abort);
+    }
 });
 
 app.get("/:id", password(true), async (req, res) => {

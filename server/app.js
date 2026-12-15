@@ -11,7 +11,7 @@ import securityHeaders from './middlewares/securityHeaders.js';
 import { basePath, stripBasePath } from './middlewares/basePath.js';
 import httpsRedirect from './middlewares/httpsRedirect.js';
 import rejectBrotliBody from './middlewares/rejectBrotliBody.js';
-import { createRateLimit } from './middlewares/rateLimit.js';
+import { createRateLimit, resetRouteLimits } from './middlewares/rateLimit.js';
 import { parseTrustProxy } from './util/trustProxy.js';
 import configRoutes from './routes/config.js';
 import sessionRoutes from './routes/session.js';
@@ -143,7 +143,10 @@ const limited = (options) => {
     return middleware;
 };
 
-export const resetRateLimits = () => rateLimiters.forEach((limiter) => limiter.reset());
+export const resetRateLimits = () => {
+    rateLimiters.forEach((limiter) => limiter.reset());
+    resetRouteLimits();
+};
 
 // Mounted before the authenticated routes and behind its own, far looser
 // limiter rather than the API's: the probe answers however the instance is

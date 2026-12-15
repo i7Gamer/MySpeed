@@ -160,6 +160,26 @@
     "password_removed": "Kunci kata sandi telah dihapus dan kata sandi yang diatur telah dihapus.",
     "level": "Ubah level",
     "level_title": "Hak untuk pengunjung",
+    "preview": {
+      "next": "Waktu mulai terjadwal",
+      "usage": "Perkiraan 30 hari",
+      "rounds": "Putaran",
+      "targets": "Target aktif",
+      "basis": "Median lalu lintas per target dan penyedia, termasuk LAN. Tes yang terlewat, perubahan waktu, dan pengaturan dapat memengaruhi penggunaan.",
+      "mode": "Tidak ada perkiraan: mode iperf3 tidak tercatat dalam riwayat.",
+      "unknown": "Perkiraan tidak tersedia. Setiap target memerlukan tiga tes terjadwal terbaru dengan kedua hitungan bita.",
+      "offset": "Tes dapat tertunda 30 detik hingga 5 menit dan dilewati selama jam tenang.",
+      "partial": "Hanya waktu mulai di luar jam tenang dalam enam tahun ke depan yang ditampilkan.",
+      "quiet": "Semua jadwal reguler jatuh pada jam tenang.",
+      "disabled": "Tidak ada target aktif. Lalu lintas terjadwal: 0 B.",
+      "paused": "Tes dijeda. Lanjutkan untuk pratinjau.",
+      "invalid": "Masukkan lima kolom cron yang valid.",
+      "unavailable": "Pratinjau jadwal tidak tersedia.",
+      "legacy": "Node ini tidak menyediakan pratinjau lengkap.",
+      "loading": "Memeriksa jadwal…",
+      "expired": "Pratinjau kedaluwarsa.",
+      "refresh": "Muat ulang pratinjau"
+    },
     "cron_title": "Atur frekuensi pengujian",
     "cron_next_test": "Pengujian Berikutnya:",
     "custom_cron": "Ekspresi cron khusus",
@@ -306,6 +326,14 @@
     "days_ago_other": "{{days}} hari"
   },
   "test": {
+    "nearby": {
+      "compare": "Bandingkan target lain",
+      "method": "Hasil terdekat untuk setiap target lain pada simpul ini, hingga {{minutes}} menit sebelum (−) atau sesudah (+) kegagalan pada target #{{target}}. Waktu saja tidak menunjukkan penyebabnya.",
+      "completed": "Selesai",
+      "missing": "Tidak ada hasil dalam rentang ini",
+      "only": "Tidak ada target lain di simpul ini.",
+      "unavailable": "Perbandingan tidak tersedia."
+    },
     "not_available": "Saat ini tidak ada pengujian yang tersedia",
     "not_available_in_range": "Tidak ada pengujian antara {{from}} dan {{to}}",
     "show_all_time": "Tampilkan seluruh riwayat",
@@ -382,6 +410,24 @@
     "interface_unusable": "Antarmuka jaringan yang dikonfigurasi tidak memiliki alamat yang dapat digunakan, sehingga pengujian tidak berjalan."
   },
   "statistics": {
+    "switch": {
+      "title": "Pergantian penyedia internet",
+      "choose": "Pilih satu target pengujian di Statistik terlebih dahulu.",
+      "date": "Tanggal pergantian",
+      "run": "Bandingkan",
+      "window": "Hingga 28 hari penuh sebelum dan sesudahnya, tidak termasuk tanggal pergantian dan hari ini.",
+      "before": "Sebelum",
+      "after": "Sesudah",
+      "pending": "Belum ada satu hari penuh",
+      "method": "Setiap pasangan hari dan jam yang sama mendapat bobot setara. Nilai rata-rata ini tidak membuktikan bahwa pergantian menyebabkan perbedaan.",
+      "slots": "Slot waktu yang cocok",
+      "coverage": "Pengukuran yang cocok / valid",
+      "spread": "Rentang perubahan per slot",
+      "sparse": "Diperlukan minimal 3 slot waktu yang cocok.",
+      "unavailable": "Perbandingan tidak tersedia di simpul ini.",
+      "large": "Terlalu banyak pengujian untuk dibandingkan.",
+      "loading": "Membandingkan…"
+    },
     "request_errors": {
       "range_too_large": "Pilihan ini terlalu besar. Pilih periode yang lebih singkat atau satu target saja.",
       "busy": "Statistik sedang sibuk. Coba lagi sebentar lagi."
@@ -407,6 +453,24 @@
       "description": "Tampilkan hingga {{max}} titik data alih-alih merata-ratakannya",
       "complete": "Setiap pengujian dalam rentang ini sudah ditampilkan",
       "loading": "Memuat seri lengkap…"
+    },
+    "report": {
+      "title": "Laporan untuk penyedia layanan",
+      "print": "Cetak atau simpan sebagai PDF",
+      "local": "Pratinjau lokal. Tidak ada yang dikirim.",
+      "dated": "Pengujian dengan stempel waktu",
+      "rating": "Penilaian target",
+      "missed": "Target tidak tercapai",
+      "insufficient": "Pengukuran tidak cukup untuk menentukan kecepatan tipikal.",
+      "unrated": "Tidak ada pengujian berhasil yang dapat dinilai terhadap target.",
+      "grading": "Pengujian mencapai target jika semua ambang yang berlaku terpenuhi: kecepatan ≥ {{speed}}% dan ping < {{ping}}% dari target masing-masing. Hanya nilai terukur dengan target yang dihitung.",
+      "reference": "Target yang digunakan",
+      "single": "Pilih satu sasaran pengujian meskipun hanya satu yang memiliki hasil.",
+      "mismatch": "Hasil tidak sesuai dengan pilihan ini. Muat ulang Statistik dan coba lagi.",
+      "blocked": "Izinkan tab baru untuk pratinjau cetak dan coba lagi.",
+      "history": "Pilih rentang tanggal yang hanya memuat pengujian sasaran saat ini.",
+      "unknown": "Ringkasan ini tidak dapat mengonfirmasi pencapaian target.",
+      "coverage": "Setiap median memakai pengukuran yang tersedia untuk metrik tersebut. Jumlah sampel bisa berbeda."
     },
     "export": {
       "button": "Ekspor"

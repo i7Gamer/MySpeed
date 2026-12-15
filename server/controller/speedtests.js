@@ -4,6 +4,7 @@ import historyImports from '../models/HistoryImport.js';
 import { Op, UniqueConstraintError, ValidationError } from 'sequelize';
 import { columnsOf, STATISTICS_COLUMNS, StatisticsColumns, statisticsOver } from '../util/statistics.js';
 import { resolveLimits } from '../util/targetLimits.js';
+import { providerSwitchOver } from '../util/providerSwitch.js';
 import { withStatisticsBudget } from '../util/statisticsBudget.js';
 import { previousRange, shiftedRange, truncateToElapsed } from '../util/dateRange.js';
 import { FAILED_TEST_FILTER, SUCCESSFUL_TEST_FILTER, impossibleMeasurement, REQUIRED_MEASUREMENTS } from '../util/testOutcome.js';
@@ -901,6 +902,15 @@ const readColumns = async (where, reserve, signal) => {
     return columns;
 };
 
+// Same indexed, paged read and process-wide budget as the charts. One target,
+// no provider/connection lookup, no series, no error text in the response.
+export const listSwitchStatistics = (plan, target, signal, admit = withStatisticsBudget) => admit(async (reserve) => {
+    const where = rangeWhere(plan.range, target);
+    where.created[Op.notBetween] = [plan.day.from.toISOString(), plan.day.to.toISOString()];
+    const entries = await readColumns(where, reserve, signal);
+    return providerSwitchOver(entries, plan, target);
+}, signal);
+
 /**
  * The distinct targets the summarised rows belong to, a row that names none
  * counted as null.
@@ -1077,7 +1087,7 @@ const summarise = (entries, range, options, previous) => {
     const covered = range ?? extentOf(entries);
     const elapsedDays = elapsedDaysOf(range, options.now);
 
-    return {
+    const summary = {
         ...statisticsOver(entries, covered, options),
         // Which targets these figures were actually built from. The client
         // cannot work that out from the target list alone - a single-target
@@ -1110,6 +1120,15 @@ const summarise = (entries, range, options, previous) => {
             ...(elapsedDays !== null && {elapsedDays})
         }
     };
+
+    // The same in-memory resolver that graded these rows, not client
+    // settings that can change independently of this response. There is
+    // no single set of thresholds for mixed or unassigned populations.
+    const {targetIds} = summary;
+    if (targetIds.length === 1 && Number.isSafeInteger(targetIds[0]) && targetIds[0] > 0)
+        summary.targetLimits = options.limitsFor(targetIds[0]);
+
+    return summary;
 };
 
 /**

@@ -160,6 +160,26 @@
     "password_removed": "The password lock has been removed and the set password has been removed.",
     "level": "Change level",
     "level_title": "Rights for visitors",
+    "preview": {
+      "next": "Scheduled starts",
+      "usage": "30-day estimate",
+      "rounds": "Rounds",
+      "targets": "Enabled targets",
+      "basis": "Median traffic per target and provider, including LAN. Skips, clock and settings changes can affect usage.",
+      "mode": "No estimate: history doesn't identify the iperf3 mode.",
+      "unknown": "Estimate unavailable. Each target needs three recent scheduled tests with both byte counts.",
+      "offset": "Starts may be delayed by 30 seconds to 5 minutes and skipped in quiet hours.",
+      "partial": "Only starts outside quiet hours in the next six years are shown.",
+      "quiet": "All regular starts fall in quiet hours.",
+      "disabled": "No enabled targets. Scheduled traffic: 0 B.",
+      "paused": "Testing is paused. Resume for a preview.",
+      "invalid": "Use five valid cron fields.",
+      "unavailable": "Could not preview this schedule.",
+      "legacy": "This node has no full preview.",
+      "loading": "Checking schedule…",
+      "expired": "Preview expired.",
+      "refresh": "Refresh preview"
+    },
     "cron_title": "Set test frequency",
     "cron_next_test": "Next Test:",
     "custom_cron": "Custom cron expression",
@@ -306,6 +326,14 @@
     "days_ago_other": "{{days}} days"
   },
   "test": {
+    "nearby": {
+      "compare": "Compare other targets",
+      "method": "Closest result on this node for each other target, within {{minutes}} minutes before (−) or after (+) the failure on #{{target}}. Timing alone does not identify the cause.",
+      "completed": "Completed",
+      "missing": "No result in this window",
+      "only": "No other target is configured on this node.",
+      "unavailable": "Comparison unavailable."
+    },
     "not_available": "There are currently no tests available",
     "not_available_in_range": "No tests between {{from}} and {{to}}",
     "show_all_time": "Show all time",
@@ -382,6 +410,24 @@
     "interface_unusable": "The configured network interface has no usable address, so the test did not run."
   },
   "statistics": {
+    "switch": {
+      "title": "Provider switch",
+      "choose": "Select one test target in Statistics first.",
+      "date": "Switch date",
+      "run": "Compare",
+      "window": "Up to 28 full days on each side, excluding the switch date and today.",
+      "before": "Before",
+      "after": "After",
+      "pending": "No full day yet",
+      "method": "Each matching weekday and hour combination counts once, even with repeated tests. These averages don’t prove the switch caused the change.",
+      "slots": "Matched time slots",
+      "coverage": "Matched / valid readings",
+      "spread": "Range of slot changes",
+      "sparse": "At least 3 matched time slots needed.",
+      "unavailable": "Comparison unavailable on this node.",
+      "large": "Too many tests to compare.",
+      "loading": "Comparing…"
+    },
     "request_errors": {
       "range_too_large": "This selection is too large. Choose a shorter period or a single target.",
       "busy": "Statistics are busy. Try again shortly."
@@ -407,6 +453,24 @@
       "description": "Show up to {{max}} data points instead of averaging them",
       "complete": "Every test in this range is already shown",
       "loading": "Loading the full series…"
+    },
+    "report": {
+      "title": "Provider report",
+      "print": "Print or save PDF",
+      "local": "Local preview. Nothing is sent.",
+      "dated": "Tests with a timestamp",
+      "rating": "Target assessment",
+      "missed": "Target missed",
+      "insufficient": "Not enough measurements to report typical speeds.",
+      "unrated": "No successful tests could be rated against a target.",
+      "grading": "A test meets its target if it meets all applicable thresholds: speeds ≥ {{speed}}% and ping < {{ping}}% of their targets. Only measurements with a target count.",
+      "reference": "Targets used",
+      "single": "Select a single test target, even if only one has results.",
+      "mismatch": "The results do not match this selection. Refresh Statistics and try again.",
+      "blocked": "Allow a new tab for the print preview and try again.",
+      "history": "Choose a date range containing only tests from your current target.",
+      "unknown": "This summary cannot confirm the target assessment.",
+      "coverage": "Each median uses the available readings for that metric. Sample counts may differ."
     },
     "export": {
       "button": "Export"
