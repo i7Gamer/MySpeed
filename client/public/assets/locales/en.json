@@ -436,6 +436,24 @@
       "complete": "Every test in this range is already shown",
       "loading": "Loading the full series…"
     },
+    "report": {
+      "title": "Provider report",
+      "print": "Print or save PDF",
+      "local": "Local preview. Nothing is sent.",
+      "dated": "Tests with a timestamp",
+      "rating": "Target assessment",
+      "missed": "Target missed",
+      "insufficient": "Not enough measurements to report typical speeds.",
+      "unrated": "No successful tests could be rated against a target.",
+      "grading": "A test meets its target if it meets all applicable thresholds: speeds ≥ {{speed}}% and ping < {{ping}}% of their targets. Only measurements with a target count.",
+      "reference": "Targets used",
+      "single": "Select a single test target, even if only one has results.",
+      "mismatch": "The results do not match this selection. Refresh Statistics and try again.",
+      "blocked": "Allow a new tab for the print preview and try again.",
+      "history": "Choose a date range containing only tests from your current target.",
+      "unknown": "This summary cannot confirm the target assessment.",
+      "coverage": "Each median uses the available readings for that metric. Sample counts may differ."
+    },
     "export": {
       "button": "Export"
     },

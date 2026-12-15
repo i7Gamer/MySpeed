@@ -436,6 +436,24 @@
       "complete": "Bu aralıktaki her test zaten gösteriliyor",
       "loading": "Tam seri yükleniyor…"
     },
+    "report": {
+      "title": "Sağlayıcı raporu",
+      "print": "Yazdır veya PDF olarak kaydet",
+      "local": "Yerel önizleme. Hiçbir şey gönderilmez.",
+      "dated": "Zaman damgalı testler",
+      "rating": "Hedef değerlendirmesi",
+      "missed": "Hedefe ulaşılamadı",
+      "insufficient": "Tipik hızları belirlemek için yeterli ölçüm yok.",
+      "unrated": "Hedefe göre değerlendirilebilecek başarılı test yok.",
+      "grading": "Test tüm ilgili eşikleri karşılarsa hedefe ulaşır: hızlar hedeflerinin en az %{{speed}}’i, ping ise hedefinin %{{ping}}’inden az olmalıdır. Yalnızca hedefi olan ölçümler sayılır.",
+      "reference": "Uygulanan hedefler",
+      "single": "Yalnızca birinin sonuçları olsa bile tek bir test hedefi seçin.",
+      "mismatch": "Sonuçlar seçimle eşleşmiyor. İstatistikleri yenileyip tekrar deneyin.",
+      "blocked": "Yazdırma önizlemesi için yeni sekmeye izin verip tekrar deneyin.",
+      "history": "Yalnızca geçerli hedefin testlerini içeren bir tarih aralığı seçin.",
+      "unknown": "Bu özetten hedefe ulaşılıp ulaşılmadığı doğrulanamıyor.",
+      "coverage": "Her medyan ilgili ölçüt için mevcut ölçümleri kullanır. Örnek sayısı değişebilir."
+    },
     "export": {
       "button": "Dışa aktar"
     },

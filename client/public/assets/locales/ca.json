@@ -442,6 +442,24 @@
       "complete": "Ja es mostren totes les proves d'aquest interval",
       "loading": "S'està carregant la sèrie completa…"
     },
+    "report": {
+      "title": "Informe per al proveïdor",
+      "print": "Imprimeix o desa com a PDF",
+      "local": "Vista prèvia local. No s’envia res.",
+      "dated": "Proves amb data i hora",
+      "rating": "Compliment de l’objectiu",
+      "missed": "Objectiu no assolit",
+      "insufficient": "No hi ha prou mesures per indicar les velocitats habituals.",
+      "unrated": "No s’ha pogut avaluar cap prova correcta respecte d’un objectiu.",
+      "grading": "Una prova assoleix l’objectiu si compleix tots els llindars aplicables: velocitats ≥ {{speed}} % i ping < {{ping}} % dels objectius respectius. Només compten els valors mesurats amb un objectiu.",
+      "reference": "Objectius aplicats",
+      "single": "Tria una sola destinació de prova encara que només una tingui resultats.",
+      "mismatch": "Els resultats no coincideixen amb la selecció. Actualitza les estadístiques i torna-ho a provar.",
+      "blocked": "Permet que la vista prèvia d’impressió s’obri en una altra pestanya i torna-ho a provar.",
+      "history": "Tria un període que només inclogui proves de la destinació actual.",
+      "unknown": "Aquest resum no permet confirmar l’assoliment de l’objectiu.",
+      "coverage": "Cada mediana utilitza les mesures disponibles per a la mètrica. El nombre de mostres pot variar."
+    },
     "export": {
       "button": "Exporta"
     },

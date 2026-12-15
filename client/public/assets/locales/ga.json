@@ -454,6 +454,24 @@
       "complete": "Tá gach tástáil sa raon seo ar taispeáint cheana féin",
       "loading": "An tsraith iomlán á lódáil…"
     },
+    "report": {
+      "title": "Tuairisc don soláthraí",
+      "print": "Priontáil nó sábháil mar PDF",
+      "local": "Réamhamharc áitiúil. Ní sheoltar aon rud.",
+      "dated": "Tástálacha le stampa ama",
+      "rating": "Baint amach na spriocanna",
+      "missed": "Sprioc nár baineadh amach",
+      "insufficient": "Níl dóthain tomhas ann le gnáthluasanna a léiriú.",
+      "unrated": "Níorbh fhéidir aon tástáil rathúil a mheas i gcoinne sprice.",
+      "grading": "Baineann tástáil a sprioc amach má shásaíonn sí gach tairseach ábhartha: luasanna ≥ {{speed}}% agus ping < {{ping}}% de na spriocanna faoi seach. Ní áirítear ach tomhais a bhfuil sprioc acu.",
+      "reference": "Spriocanna a úsáideadh",
+      "single": "Roghnaigh ceann scríbe tástála amháin fiú mura bhfuil torthaí ach ag ceann amháin.",
+      "mismatch": "Ní thagann na torthaí leis an roghnú. Athnuaigh na staitisticí agus bain triail eile as.",
+      "blocked": "Ceadaigh cluaisín nua don réamhamharc priontála agus bain triail eile as.",
+      "history": "Roghnaigh tréimhse nach bhfuil inti ach tástálacha don cheann scríbe reatha.",
+      "unknown": "Ní dhearbhaíonn an achoimre seo ar baineadh an sprioc amach.",
+      "coverage": "Braitheann gach airmheán ar na tomhais atá ar fáil don mhéadracht sin. D’fhéadfadh an líon a bheith éagsúil."
+    },
     "export": {
       "button": "Easpórtáil"
     },

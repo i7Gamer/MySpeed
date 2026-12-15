@@ -29,7 +29,7 @@ import "./styles.sass";
  * comparison row in it, and the overview has nothing to put.
  */
 export const PageToolbar = ({from, to, timeframe, onRangeChange, onTimeframeChange, exportRange,
-                                aside = null}) => {
+                                aside = null, onProviderReport = null}) => {
     const rowRef = useRef(null);
     const {confirmedTarget} = useContext(TargetsContext);
 
@@ -77,7 +77,7 @@ export const PageToolbar = ({from, to, timeframe, onRangeChange, onTimeframeChan
                 {/* All time reaches the endpoint as a stand-in window; the export is
                     named for what was asked for rather than for that window. */}
                 <ExportButton dateRange={exportRange} allTime={isAllTime(timeframe)}
-                              target={exportTarget}/>
+                              target={exportTarget} onProviderReport={onProviderReport}/>
             </div>
 
             {/* Its own row, outside the measured one: the fit stages above are

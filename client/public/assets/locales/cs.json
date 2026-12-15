@@ -466,6 +466,24 @@
       "complete": "Všechny testy v tomto rozsahu jsou již zobrazeny",
       "loading": "Načítání celé řady…"
     },
+    "report": {
+      "title": "Zpráva pro poskytovatele",
+      "print": "Vytisknout nebo uložit jako PDF",
+      "local": "Místní náhled. Nic se neodesílá.",
+      "dated": "Testy s časovým razítkem",
+      "rating": "Vyhodnocení cílů",
+      "missed": "Cíl nesplněn",
+      "insufficient": "Nedostatek měření pro určení obvyklé rychlosti.",
+      "unrated": "Žádný úspěšný test nelze vyhodnotit vůči cíli.",
+      "grading": "Test splní cíl, pokud vyhoví všem platným prahům: rychlosti ≥ {{speed}} % a ping < {{ping}} % příslušných cílových hodnot. Počítají se jen naměřené hodnoty se zadaným cílem.",
+      "reference": "Použité cílové hodnoty",
+      "single": "Vyberte jeden cíl testování, i když má výsledky jen jeden.",
+      "mismatch": "Výsledky neodpovídají výběru. Obnovte statistiky a zkuste to znovu.",
+      "blocked": "Povolte novou kartu s náhledem tisku a zkuste to znovu.",
+      "history": "Vyberte období obsahující pouze testy aktuálního cíle.",
+      "unknown": "Z tohoto souhrnu nelze potvrdit splnění cíle.",
+      "coverage": "Každý medián vychází z dostupných měření dané veličiny. Počty měření se mohou lišit."
+    },
     "export": {
       "button": "Export"
     },

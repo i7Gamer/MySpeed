@@ -436,6 +436,24 @@
       "complete": "Setiap pengujian dalam rentang ini sudah ditampilkan",
       "loading": "Memuat seri lengkap…"
     },
+    "report": {
+      "title": "Laporan untuk penyedia layanan",
+      "print": "Cetak atau simpan sebagai PDF",
+      "local": "Pratinjau lokal. Tidak ada yang dikirim.",
+      "dated": "Pengujian dengan stempel waktu",
+      "rating": "Penilaian target",
+      "missed": "Target tidak tercapai",
+      "insufficient": "Pengukuran tidak cukup untuk menentukan kecepatan tipikal.",
+      "unrated": "Tidak ada pengujian berhasil yang dapat dinilai terhadap target.",
+      "grading": "Pengujian mencapai target jika semua ambang yang berlaku terpenuhi: kecepatan ≥ {{speed}}% dan ping < {{ping}}% dari target masing-masing. Hanya nilai terukur dengan target yang dihitung.",
+      "reference": "Target yang digunakan",
+      "single": "Pilih satu sasaran pengujian meskipun hanya satu yang memiliki hasil.",
+      "mismatch": "Hasil tidak sesuai dengan pilihan ini. Muat ulang Statistik dan coba lagi.",
+      "blocked": "Izinkan tab baru untuk pratinjau cetak dan coba lagi.",
+      "history": "Pilih rentang tanggal yang hanya memuat pengujian sasaran saat ini.",
+      "unknown": "Ringkasan ini tidak dapat mengonfirmasi pencapaian target.",
+      "coverage": "Setiap median memakai pengukuran yang tersedia untuk metrik tersebut. Jumlah sampel bisa berbeda."
+    },
     "export": {
       "button": "Ekspor"
     },

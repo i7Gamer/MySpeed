@@ -39,6 +39,11 @@ export async function load(url, context, next) {
             source: `export * from ${JSON.stringify(I18N_DOUBLE)};\n`
                 + `export {default} from ${JSON.stringify(I18N_DOUBLE)};\n`};
 
+    // Like vite's ?inline import, the preview expects text rather than
+    // a module object. Its actual print rules are compiled in the Sass test.
+    if (url.endsWith(".sass?inline"))
+        return {format: "module", source: 'export default "";', shortCircuit: true};
+
     if (STYLES.test(url))
         return {format: "module", source: "export default {};", shortCircuit: true};
 

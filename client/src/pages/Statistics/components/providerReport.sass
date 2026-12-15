@@ -1,0 +1,146 @@
+@use "sass:map"
+@use "@/common/styles/colors" as *
+
+// Vite inlines this sheet in the standalone preview, never in Statistics.
+// Light on paper regardless of the dashboard's current dark/light setting.
+$paper: map.get($palettes, $default-palette, light)
+
+*
+  box-sizing: border-box
+
+body
+  margin: 0
+  background: token($paper, darker-gray)
+  color: token($paper, white)
+  font: 1rem/1.45 system-ui, sans-serif
+
+aside, main
+  margin: 0 auto
+  max-width: 48rem
+  overflow-wrap: anywhere
+
+aside, header, dl > div
+  display: flex
+  align-items: center
+  justify-content: space-between
+  gap: .8rem
+
+aside
+  padding: 1rem
+  flex-wrap: wrap
+  font-size: .9rem
+
+button
+  font: inherit
+  font-weight: 650
+  background: token($paper, accent-secondary)
+  color: token($paper, on-accent)
+  padding: .8rem 1rem
+  border-radius: .45rem
+  border: 0
+  cursor: pointer
+
+main
+  background: token($paper, dark-gray)
+  padding: clamp(1.25rem, 5vw, 3rem)
+  border-top: .3rem solid token($paper, accent-primary)
+
+header
+  color: token($paper, accent-primary)
+  font-size: .95rem
+
+h1
+  color: token($paper, white)
+  font-size: clamp(1.6rem, 4vw, 2.3rem)
+  line-height: 1.16
+  margin: 1.4rem 0 .25rem
+
+p
+  margin: 0
+  color: token($paper, subtext)
+
+h2
+  font-size: 1rem
+  margin: 1.8rem 0 .5rem
+  color: token($paper, accent-primary)
+
+dl
+  margin: 0
+
+dl > div
+  padding: .65rem 0
+  border-top: 1px solid token($paper, light-gray)
+
+dd
+  margin: 0
+  font-weight: 650
+  text-align: right
+  font-variant-numeric: tabular-nums
+
+.medians
+  display: grid
+  grid-template-columns: repeat(3, minmax(0, 1fr))
+  gap: 1rem
+
+  > div
+    display: block
+
+  dd
+    font-size: 1.4rem
+    letter-spacing: -.025em
+    text-align: left
+
+.reference
+  font-size: .9rem
+  margin-top: .85rem
+
+.note
+  font-size: .85rem
+  margin-top: .65rem
+
+@media screen and (max-width: 38rem)
+  .medians
+    display: block
+
+    > div
+      display: flex
+
+    dd
+      font-size: 1.1rem
+      text-align: right
+
+  dl > div
+    flex-wrap: wrap
+    gap: .3rem
+
+  dd
+    margin-left: auto
+
+@page
+  size: A4 portrait
+  margin: 17mm
+
+@media print
+  body
+    background: token($paper, dark-gray)
+    font-size: 11pt
+
+  aside
+    display: none
+
+  main
+    padding: 6mm 0
+    max-width: none
+
+  h1
+    color: token($paper, white)
+    font-size: 20pt
+
+  h2
+    margin-top: 1.2rem
+
+  .medians dd
+    font-size: 14pt
+
+  dl > div
+    padding: .5rem 0

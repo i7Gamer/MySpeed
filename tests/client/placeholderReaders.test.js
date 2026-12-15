@@ -58,6 +58,7 @@ const fileAt = (name) => CLIENT_FILES.find(({file}) => file === name);
 // code that reads stored test rows.
 const MEASUREMENT_TREES = [
     "pages/Statistics/charts",
+    "pages/Statistics/components",
     "pages/Home/components",
     "pages/Nodes/components",
     "common/components/TestDetails",

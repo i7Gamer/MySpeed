@@ -436,6 +436,24 @@
       "complete": "Alle tests i dette interval vises allerede",
       "loading": "Indlæser hele serien…"
     },
+    "report": {
+      "title": "Rapport til udbyderen",
+      "print": "Udskriv eller gem som PDF",
+      "local": "Lokal forhåndsvisning. Intet sendes.",
+      "dated": "Test med tidsstempel",
+      "rating": "Målopfyldelse",
+      "missed": "Mål ikke nået",
+      "insufficient": "For få målinger til at vise typiske hastigheder.",
+      "unrated": "Ingen gennemførte test kunne vurderes i forhold til et mål.",
+      "grading": "En test når målet, hvis alle relevante grænser overholdes: hastigheder ≥ {{speed}} % og ping < {{ping}} % af de respektive mål. Kun målinger med en målværdi tæller.",
+      "reference": "Anvendte målværdier",
+      "single": "Vælg ét testmål, selvom kun ét har resultater.",
+      "mismatch": "Resultaterne passer ikke til valget. Opdater statistikken, og prøv igen.",
+      "blocked": "Tillad en ny fane til udskriftsvisningen, og prøv igen.",
+      "history": "Vælg en periode, der kun indeholder test af det aktuelle mål.",
+      "unknown": "Denne oversigt kan ikke bekræfte målopfyldelsen.",
+      "coverage": "Hver median bruger de tilgængelige målinger for den pågældende værdi. Antallet kan variere."
+    },
     "export": {
       "button": "Eksporter"
     },
