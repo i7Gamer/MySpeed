@@ -58,6 +58,8 @@ const UNIT_SPELLINGS = 3;
  * gate, because "it renders a measurement" is the one thing it cannot say.
  */
 const INVENTORY = new Map([
+    ["statistics.report.grading",
+        "grade thresholds from the fixed SPEED_GOOD and LATENCY_FAIR constants, never stored measurements"],
     ["test.details.of_target",
         "percentOfTarget's output, behind the percent !== null gates in TestDetails and AverageChart"],
     ["test.details.over_target",

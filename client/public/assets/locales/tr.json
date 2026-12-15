@@ -160,6 +160,26 @@
     "password_removed": "Parola kilidi kaldırıldı ve belirlenen parola kaldırıldı.",
     "level": "Seviyeyi değiştir",
     "level_title": "Ziyaretçiler için haklar",
+    "preview": {
+      "next": "Planlanan başlangıçlar",
+      "usage": "30 günlük tahmin",
+      "rounds": "Tur",
+      "targets": "Etkin hedef",
+      "basis": "LAN dahil hedef ve sağlayıcı başına ortanca trafik. Atlanan testler, saat ve ayar değişiklikleri kullanımı etkileyebilir.",
+      "mode": "Tahmin yok: geçmiş kayıtlar iperf3 modunu belirtmiyor.",
+      "unknown": "Tahmin yok. Her hedef için iki bayt sayacını da içeren üç yakın tarihli planlı test gerekir.",
+      "offset": "Testler 30 saniye ile 5 dakika arasında gecikebilir ve sessiz saatlerde atlanabilir.",
+      "partial": "Yalnızca önümüzdeki altı yıl içinde sessiz saatlerin dışındaki başlangıçlar gösterilir.",
+      "quiet": "Tüm olağan başlangıçlar sessiz saatlerde.",
+      "disabled": "Etkin hedef yok. Planlanan trafik: 0 B.",
+      "paused": "Testler duraklatıldı. Önizleme için devam edin.",
+      "invalid": "Geçerli beş cron alanı girin.",
+      "unavailable": "Plan önizlenemedi.",
+      "legacy": "Bu düğüm tam önizleme sunmuyor.",
+      "loading": "Plan kontrol ediliyor…",
+      "expired": "Önizlemenin süresi doldu.",
+      "refresh": "Önizlemeyi yenile"
+    },
     "cron_title": "Test sıklığını ayarla",
     "cron_next_test": "Sonraki test:",
     "custom_cron": "Özel cron ifadesi",
@@ -306,6 +326,14 @@
     "days_ago_other": "{{days}} gün"
   },
   "test": {
+    "nearby": {
+      "compare": "Diğer hedefleri karşılaştır",
+      "method": "Bu düğümde #{{target}} hedefindeki hatadan önceki (−) veya sonraki (+) {{minutes}} dakika içinde diğer her hedefin en yakın sonucu. Zamanlama tek başına nedeni göstermez.",
+      "completed": "Tamamlandı",
+      "missing": "Bu aralıkta sonuç yok",
+      "only": "Bu düğümde başka hedef yapılandırılmamış.",
+      "unavailable": "Karşılaştırma kullanılamıyor."
+    },
     "not_available": "Şu anda kullanılabilir test yok",
     "not_available_in_range": "{{from}} ile {{to}} arasında test yok",
     "show_all_time": "Tüm geçmişi göster",
@@ -425,6 +453,24 @@
       "description": "Ortalamasını almak yerine en fazla {{max}} veri noktası göster",
       "complete": "Bu aralıktaki her test zaten gösteriliyor",
       "loading": "Tam seri yükleniyor…"
+    },
+    "report": {
+      "title": "Sağlayıcı raporu",
+      "print": "Yazdır veya PDF olarak kaydet",
+      "local": "Yerel önizleme. Hiçbir şey gönderilmez.",
+      "dated": "Zaman damgalı testler",
+      "rating": "Hedef değerlendirmesi",
+      "missed": "Hedefe ulaşılamadı",
+      "insufficient": "Tipik hızları belirlemek için yeterli ölçüm yok.",
+      "unrated": "Hedefe göre değerlendirilebilecek başarılı test yok.",
+      "grading": "Test tüm ilgili eşikleri karşılarsa hedefe ulaşır: hızlar hedeflerinin en az %{{speed}}’i, ping ise hedefinin %{{ping}}’inden az olmalıdır. Yalnızca hedefi olan ölçümler sayılır.",
+      "reference": "Uygulanan hedefler",
+      "single": "Yalnızca birinin sonuçları olsa bile tek bir test hedefi seçin.",
+      "mismatch": "Sonuçlar seçimle eşleşmiyor. İstatistikleri yenileyip tekrar deneyin.",
+      "blocked": "Yazdırma önizlemesi için yeni sekmeye izin verip tekrar deneyin.",
+      "history": "Yalnızca geçerli hedefin testlerini içeren bir tarih aralığı seçin.",
+      "unknown": "Bu özetten hedefe ulaşılıp ulaşılmadığı doğrulanamıyor.",
+      "coverage": "Her medyan ilgili ölçüt için mevcut ölçümleri kullanır. Örnek sayısı değişebilir."
     },
     "export": {
       "button": "Dışa aktar"

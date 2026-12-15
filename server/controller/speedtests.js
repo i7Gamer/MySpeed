@@ -1087,7 +1087,7 @@ const summarise = (entries, range, options, previous) => {
     const covered = range ?? extentOf(entries);
     const elapsedDays = elapsedDaysOf(range, options.now);
 
-    return {
+    const summary = {
         ...statisticsOver(entries, covered, options),
         // Which targets these figures were actually built from. The client
         // cannot work that out from the target list alone - a single-target
@@ -1120,6 +1120,15 @@ const summarise = (entries, range, options, previous) => {
             ...(elapsedDays !== null && {elapsedDays})
         }
     };
+
+    // The same in-memory resolver that graded these rows, not client
+    // settings that can change independently of this response. There is
+    // no single set of thresholds for mixed or unassigned populations.
+    const {targetIds} = summary;
+    if (targetIds.length === 1 && Number.isSafeInteger(targetIds[0]) && targetIds[0] > 0)
+        summary.targetLimits = options.limitsFor(targetIds[0]);
+
+    return summary;
 };
 
 /**

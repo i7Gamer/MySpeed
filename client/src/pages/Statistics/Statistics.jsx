@@ -39,6 +39,7 @@ import {
 import PageToolbar from "@/common/components/PageToolbar";
 import ChartModal from "@/common/components/ChartModal";
 import CompareSelect from "@/pages/Statistics/components/CompareSelect";
+import {openProviderReport} from "@/pages/Statistics/components/ProviderReport";
 import {formatDay} from "@/common/utils/FormatUtil";
 import {hasPreviousData} from "@/common/components/Delta/deltas";
 import {previousConnection} from "@/common/utils/TestUtil";
@@ -224,7 +225,7 @@ export const Statistics = () => {
     // nobody has told what it pays for - both render as no percentage.
     const [config] = useContext(ConfigContext);
     const {historyRevision} = useContext(SpeedtestContext);
-    const {targets, selectedTarget, pageTargetFor} = useContext(TargetsContext);
+    const {targets, selectedTarget, confirmedTarget, pageTargetFor, canSnapshotTargets} = useContext(TargetsContext);
 
     // Which target the page is narrowed to, or null for all of them - the
     // same resolved chip selection the overview reads, so the two pages cannot
@@ -791,6 +792,11 @@ export const Statistics = () => {
             // All-time carries no range, but the export endpoint takes one -
             // resolveAllTime is that window.
             exportRange={dateRange ?? resolveAllTime()}
+            onProviderReport={!isStale && !loadError && deferredStatistics
+                ? () => openProviderReport(deferredStatistics, {
+                    dateRange, targets, targetFilter, confirmedTarget, gradeLimits, targetsCurrent: canSnapshotTargets()
+                })
+                : null}
             aside={compareRow}
         />
     );

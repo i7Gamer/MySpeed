@@ -160,6 +160,26 @@
     "password_removed": "Lösenordslåset har tagits bort och det angivna lösenordet har raderats.",
     "level": "Ändra nivå",
     "level_title": "Rättigheter för besökare",
+    "preview": {
+      "next": "Planerade starter",
+      "usage": "Prognos för 30 dagar",
+      "rounds": "Omgångar",
+      "targets": "Aktiva mål",
+      "basis": "Median per mål och leverantör, inklusive LAN. Hoppade tester, tidsomställning och ändrade inställningar påverkar trafiken.",
+      "mode": "Ingen prognos: iperf3-läget saknas i historiken.",
+      "unknown": "Ingen prognos. Varje mål behöver tre nya schemalagda tester med båda datamängderna.",
+      "offset": "Starter kan fördröjas 30 s till 5 min och hoppas över under tysta timmar.",
+      "partial": "Endast starter utanför tysta timmar under de kommande sex åren visas.",
+      "quiet": "Alla ordinarie starter ligger inom tysta timmar.",
+      "disabled": "Inga aktiva mål. Planerad trafik: 0 B.",
+      "paused": "Tester pausade. Återuppta för förhandsvisning.",
+      "invalid": "Ange fem giltiga cron-fält.",
+      "unavailable": "Kan inte förhandsvisa schemat.",
+      "legacy": "Noden saknar fullständig förhandsvisning.",
+      "loading": "Kontrollerar schemat…",
+      "expired": "Förhandsvisningen har gått ut.",
+      "refresh": "Uppdatera förhandsvisning"
+    },
     "cron_title": "Ange testfrekvens",
     "cron_next_test": "Nästa test:",
     "custom_cron": "Eget cron-uttryck",
@@ -306,6 +326,14 @@
     "days_ago_other": "{{days}} dagar"
   },
   "test": {
+    "nearby": {
+      "compare": "Jämför andra mål",
+      "method": "Närmaste resultat för varje annat mål på denna nod, upp till {{minutes}} minuter före (−) eller efter (+) felet på mål nr {{target}}. Tidpunkten ensam visar inte orsaken.",
+      "completed": "Slutfört",
+      "missing": "Inget resultat i detta tidsintervall",
+      "only": "Inga andra mål har ställts in på den här noden.",
+      "unavailable": "Jämförelse är inte tillgänglig."
+    },
     "not_available": "Det finns inga tester just nu",
     "not_available_in_range": "Inga tester mellan {{from}} och {{to}}",
     "show_all_time": "Visa hela perioden",
@@ -425,6 +453,24 @@
       "description": "Visa upp till {{max}} datapunkter i stället för att beräkna medelvärden",
       "complete": "Alla tester i den här perioden visas redan",
       "loading": "Läser in hela serien…"
+    },
+    "report": {
+      "title": "Rapport till operatören",
+      "print": "Skriv ut eller spara som PDF",
+      "local": "Lokal förhandsvisning. Inget skickas.",
+      "dated": "Tester med tidsstämpel",
+      "rating": "Måluppfyllelse",
+      "missed": "Målet uppnåddes inte",
+      "insufficient": "För få mätningar för att visa typiska hastigheter.",
+      "unrated": "Inga lyckade tester kunde bedömas mot ett mål.",
+      "grading": "Ett test når målet om alla tillämpliga gränser uppfylls: hastigheter ≥ {{speed}} % och ping < {{ping}} % av respektive målvärde. Endast mätningar med ett mål räknas.",
+      "reference": "Använda målvärden",
+      "single": "Välj ett testmål även om bara ett har resultat.",
+      "mismatch": "Resultaten stämmer inte med urvalet. Uppdatera statistiken och försök igen.",
+      "blocked": "Tillåt en ny flik för förhandsgranskning av utskrift och försök igen.",
+      "history": "Välj en period som bara innehåller tester av det aktuella målet.",
+      "unknown": "Den här sammanfattningen kan inte bekräfta om målet uppnåddes.",
+      "coverage": "Varje median bygger på de mätningar som finns för respektive värde. Antalet kan variera."
     },
     "export": {
       "button": "Exportera"

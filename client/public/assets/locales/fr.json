@@ -160,6 +160,26 @@
     "password_removed": "Le verrouillage du mot de passe a été supprimé et le mot de passe défini a été enlevé.",
     "level": "Changer le niveau",
     "level_title": "Droits des visiteurs",
+    "preview": {
+      "next": "Départs prévus",
+      "usage": "Estimation sur 30 jours",
+      "rounds": "Cycles",
+      "targets": "Cibles actives",
+      "basis": "Trafic médian par cible et fournisseur, réseau local compris. Les tests omis, les changements d’heure et les réglages peuvent modifier le total.",
+      "mode": "Pas d’estimation : le mode iperf3 n’est pas enregistré dans l’historique.",
+      "unknown": "Estimation indisponible. Il faut trois tests planifiés récents par cible avec les deux volumes.",
+      "offset": "Retard possible de 30 s à 5 min. Les tests en période calme sont ignorés.",
+      "partial": "Seuls les démarrages hors période calme des six prochaines années sont affichés.",
+      "quiet": "Tous les départs habituels se situent en période calme.",
+      "disabled": "Aucune cible active. Trafic prévu : 0 o.",
+      "paused": "Tests en pause. Reprenez-les pour voir l’aperçu.",
+      "invalid": "Saisissez cinq champs cron valides.",
+      "unavailable": "Aperçu de la planification indisponible.",
+      "legacy": "Cet appareil ne propose pas d’aperçu complet.",
+      "loading": "Vérification des horaires…",
+      "expired": "Aperçu expiré.",
+      "refresh": "Actualiser l’aperçu"
+    },
     "cron_title": "Définir la fréquence de test",
     "cron_next_test": "Test suivant :",
     "custom_cron": "Expression cron personnalisée",
@@ -311,6 +331,14 @@
     "days_ago_many": "{{days}} jours"
   },
   "test": {
+    "nearby": {
+      "compare": "Comparer les autres cibles",
+      "method": "Résultat le plus proche pour chaque autre cible de ce nœud, dans les {{minutes}} minutes avant (−) ou après (+) l’échec sur la cible nº {{target}}. Les horaires seuls ne révèlent pas la cause.",
+      "completed": "Terminé",
+      "missing": "Aucun résultat sur cette période",
+      "only": "Aucune autre cible n’est configurée sur ce nœud.",
+      "unavailable": "Comparaison indisponible."
+    },
     "not_available": "Il n'y a actuellement aucun test disponible",
     "not_available_in_range": "Aucun test entre {{from}} et {{to}}",
     "show_all_time": "Afficher tout l'historique",
@@ -431,6 +459,24 @@
       "description": "Afficher jusqu'à {{max}} points de données au lieu de les moyenner",
       "complete": "Tous les tests de cette plage sont déjà affichés",
       "loading": "Chargement de la série complète…"
+    },
+    "report": {
+      "title": "Rapport pour le fournisseur",
+      "print": "Imprimer ou enregistrer en PDF",
+      "local": "Aperçu local. Aucun envoi.",
+      "dated": "Tests horodatés",
+      "rating": "Respect des objectifs",
+      "missed": "Objectif non atteint",
+      "insufficient": "Trop peu de mesures pour indiquer les débits habituels.",
+      "unrated": "Aucun test réussi ne peut être évalué par rapport à un objectif.",
+      "grading": "Un test atteint son objectif s’il respecte tous les seuils applicables : débits ≥ {{speed}} % et ping < {{ping}} % des objectifs respectifs. Seules les mesures assorties d’un objectif comptent.",
+      "reference": "Objectifs appliqués",
+      "single": "Sélectionnez une seule cible de test, même si une seule a des résultats.",
+      "mismatch": "Les résultats ne correspondent pas à la sélection. Actualisez les statistiques et réessayez.",
+      "blocked": "Autorisez un nouvel onglet pour l’aperçu avant impression et réessayez.",
+      "history": "Sélectionnez une période ne contenant que les tests de la cible actuelle.",
+      "unknown": "Ce résumé ne permet pas de confirmer l’atteinte des objectifs.",
+      "coverage": "Chaque médiane repose sur les mesures disponibles pour cet indicateur. Leur nombre peut varier."
     },
     "export": {
       "button": "Exportation"

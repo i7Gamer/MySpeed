@@ -347,6 +347,18 @@ export const startTimer = (cron, timezone, stage = null) => {
     return Boolean(job);
 };
 
+// The dry run must predict the same decision as the save. Read only the
+// pending instant, never advance the live job's recurrence iterator.
+const retainedInvocation = (cron, timezone) => {
+    if (adoptedSchedule?.cron !== cron || adoptedSchedule?.timezone !== timezone) return undefined;
+    const pending = job?.nextInvocation();
+    if (pending && digestJobs.length === DIGEST_KINDS.length && digestJobs.every(digest => digest.nextInvocation()))
+        return pending;
+    return undefined;
+};
+
+export const retainedStart = (cron, timezone) => retainedInvocation(cron, timezone)?.getTime();
+
 /**
  * Applies a committed restore only when its requested schedule differs or
  * any expected job is missing. A failed replacement leaves the previous
@@ -354,9 +366,7 @@ export const startTimer = (cron, timezone, stage = null) => {
  */
 export const reconcileRestoredTimer = (cron, timezone) => {
     if (isShuttingDown()) return false;
-    if (adoptedSchedule?.cron === cron && adoptedSchedule?.timezone === timezone
-        && job?.nextInvocation() && digestJobs.length === DIGEST_KINDS.length
-        && digestJobs.every(digest => digest.nextInvocation())) return true;
+    if (retainedInvocation(cron, timezone)) return true;
 
     const staged = [];
     const register = (spec, callback) => {

@@ -160,6 +160,26 @@
     "password_removed": "S'ha eliminat el bloqueig per contrasenya i la contrasenya establerta.",
     "level": "Canvia el nivell",
     "level_title": "Permisos dels visitants",
+    "preview": {
+      "next": "Inicis previstos",
+      "usage": "Estimació per a 30 dies",
+      "rounds": "Rondes",
+      "targets": "Destinacions actives",
+      "basis": "Mediana del trànsit per destinació i proveïdor, inclosa la LAN. Els canvis d’hora, els ajustos i les omissions poden alterar el total.",
+      "mode": "Sense estimació: l’historial no identifica el mode d’iperf3.",
+      "unknown": "Sense estimació. Calen tres proves programades recents per destinació amb tots dos volums.",
+      "offset": "Retard de 30 s a 5 min. S’ometen les proves en hores de silenci.",
+      "partial": "Només es mostren els inicis fora de les hores de silenci dels pròxims sis anys.",
+      "quiet": "Tots els inicis habituals cauen en hores de silenci.",
+      "disabled": "Cap destinació activa. Trànsit previst: 0 B.",
+      "paused": "Proves en pausa. Reprèn-les per veure la previsualització.",
+      "invalid": "Introdueix cinc camps cron vàlids.",
+      "unavailable": "Previsualització no disponible.",
+      "legacy": "Aquest node no té previsualització completa.",
+      "loading": "Es comprova l’horari…",
+      "expired": "La previsualització ha caducat.",
+      "refresh": "Actualitza la previsualització"
+    },
     "cron_title": "Estableix la freqüència de les proves",
     "cron_next_test": "Propera prova:",
     "custom_cron": "Expressió cron personalitzada",
@@ -311,6 +331,14 @@
     "days_ago_many": "{{days}} dies"
   },
   "test": {
+    "nearby": {
+      "compare": "Compara les altres destinacions",
+      "method": "Resultat més proper de cada altra destinació d’aquest node, fins a {{minutes}} minuts abans (−) o després (+) de la fallada a la destinació núm. {{target}}. Els horaris sols no n’indiquen la causa.",
+      "completed": "Completat",
+      "missing": "Cap resultat en aquest interval",
+      "only": "No hi ha cap altra destinació configurada en aquest node.",
+      "unavailable": "Comparació no disponible."
+    },
     "not_available": "Ara mateix no hi ha cap prova disponible",
     "not_available_in_range": "No hi ha proves entre {{from}} i {{to}}",
     "show_all_time": "Mostra tot l'historial",
@@ -431,6 +459,24 @@
       "description": "Mostra fins a {{max}} punts de dades en lloc de fer-ne la mitjana",
       "complete": "Ja es mostren totes les proves d'aquest interval",
       "loading": "S'està carregant la sèrie completa…"
+    },
+    "report": {
+      "title": "Informe per al proveïdor",
+      "print": "Imprimeix o desa com a PDF",
+      "local": "Vista prèvia local. No s’envia res.",
+      "dated": "Proves amb data i hora",
+      "rating": "Compliment de l’objectiu",
+      "missed": "Objectiu no assolit",
+      "insufficient": "No hi ha prou mesures per indicar les velocitats habituals.",
+      "unrated": "No s’ha pogut avaluar cap prova correcta respecte d’un objectiu.",
+      "grading": "Una prova assoleix l’objectiu si compleix tots els llindars aplicables: velocitats ≥ {{speed}} % i ping < {{ping}} % dels objectius respectius. Només compten els valors mesurats amb un objectiu.",
+      "reference": "Objectius aplicats",
+      "single": "Tria una sola destinació de prova encara que només una tingui resultats.",
+      "mismatch": "Els resultats no coincideixen amb la selecció. Actualitza les estadístiques i torna-ho a provar.",
+      "blocked": "Permet que la vista prèvia d’impressió s’obri en una altra pestanya i torna-ho a provar.",
+      "history": "Tria un període que només inclogui proves de la destinació actual.",
+      "unknown": "Aquest resum no permet confirmar l’assoliment de l’objectiu.",
+      "coverage": "Cada mediana utilitza les mesures disponibles per a la mètrica. El nombre de mostres pot variar."
     },
     "export": {
       "button": "Exporta"
