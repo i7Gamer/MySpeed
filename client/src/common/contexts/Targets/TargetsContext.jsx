@@ -93,9 +93,15 @@ export const TargetsProvider = ({children}) => {
 
     const activeReload = useRef(null);
     const reloadTargets = useCallback(async function reloadForNode() {
-        if (activeReload.current !== reloadForNode) return;
+        const active = activeReload.current;
+        if (active?.run !== reloadForNode) {
+            // A save can finish after leaving and revisiting this same node.
+            // Invalidate through the current visit, never through an old response.
+            if (active && active.node === currentNode) return active.run();
+            return;
+        }
         const generation = ++requestGeneration.current;
-        const superseded = () => activeReload.current !== reloadForNode ||
+        const superseded = () => activeReload.current?.run !== reloadForNode ||
             generation !== requestGeneration.current;
 
         // An answer is due again, so the optimistic filter is allowed again -
@@ -142,9 +148,9 @@ export const TargetsProvider = ({children}) => {
     }, [currentNode]);
 
     useLayoutEffect(() => {
-        activeReload.current = reloadTargets;
+        activeReload.current = {node: currentNode, run: reloadTargets};
         return () => { activeReload.current = null; };
-    }, [reloadTargets]);
+    }, [currentNode, reloadTargets]);
 
     // The config fetch is what signals a reachable, authenticated instance -
     // narrowed to its emptiness deliberately, because the object's identity

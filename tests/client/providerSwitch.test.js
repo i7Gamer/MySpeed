@@ -154,6 +154,56 @@ describe("Provider switch in Statistics", () => {
         assert.deepEqual(preferences, []);
     });
 
+    it("refreshes a revisited node when its earlier save completes", async () => {
+        const requests = [], firstLoad = Promise.withResolvers(), saved = Promise.withResolvers(),
+            refreshed = Promise.withResolvers();
+        let switchNode, observed, callsToA = 0;
+        globalThis.fetch = async path => {
+            requests.push(path);
+            if (!path.includes("/nodes/7/")) return respond([{id: 22}]);
+            switch (++callsToA) {
+                case 1: return firstLoad.promise;
+                case 2: return respond([{id: 71, optimalDownload: 100}]);
+                default: return refreshed.promise;
+            }
+        };
+        const Probe = () => { observed = useContext(TargetsContext); return null; };
+        const App = () => {
+            const [node, next] = useState(7);
+            switchNode = next;
+            return h(NodeContext.Provider, {value: [[], () => {}, node]},
+                h(ConfigContext.Provider, {value: [{viewMode: true}]},
+                    h(PreferencesContext.Provider, {value: [{}, () => {}]},
+                        h(TargetsProvider, null, h(Probe)))));
+        };
+        render(h(App));
+        await settle();
+        assert.equal(callsToA, 1);
+        const priorReload = observed.reloadTargets;
+        const edit = saved.promise.then(priorReload);
+        await act(() => switchNode(22));
+        await settle();
+        assert.equal(observed.targets[0].id, 22);
+        await act(() => switchNode(7));
+        await settle();
+        assert.equal(observed.targets[0].optimalDownload, 100);
+        assert.equal(observed.canSnapshotTargets(), true);
+        const count = requests.length;
+        await act(async () => saved.resolve());
+        assert.equal(requests.length, count + 1);
+        assert.match(requests.at(-1), /nodes\/7\/.*targets/);
+        assert.equal(observed.canSnapshotTargets(), false);
+        await act(async () => firstLoad.resolve(respond([{id: 71, optimalDownload: 75}])));
+        assert.equal(observed.canSnapshotTargets(), false);
+        assert.equal(observed.targets[0].optimalDownload, 100);
+        await act(async () => {
+            refreshed.resolve(respond([{id: 71, optimalDownload: 500}]));
+            await edit;
+        });
+        assert.equal(observed.targets[0].optimalDownload, 500);
+        assert.equal(observed.canSnapshotTargets(), true);
+    });
+
     it("cancels stale responses across edits, node and target changes, and dismissal", async () => {
         const pending = [];
         globalThis.fetch = (path, {signal}) => new Promise(resolve => pending.push({signal, resolve}));
