@@ -1,4 +1,4 @@
-import {it} from "node:test";
+import {beforeEach, it} from "node:test";
 import assert from "node:assert/strict";
 import schedule from "node-schedule";
 import {api, bootServer, setConfig, waitFor} from "./helpers/boot.js";
@@ -16,9 +16,21 @@ const restore = (server, cron) => api(server.baseUrl, "/storage/config", {
         targets: [], integrations: [], nodes: [], recommendations: []})
 });
 
+let server;
+
+// Loading the server, running migrations and opening its socket are setup,
+// not part of the restore/shutdown scenario's ten-second budget.
+beforeEach(async (t) => {
+    const booted = await bootServer();
+    if (t.signal.aborted) {
+        await booted.close();
+        return;
+    }
+    server = booted;
+}, {timeout: 60_000});
+
 it("stops owned jobs and offsets, draining current and retired callbacks through an admitted restore",
     {timeout: 10000}, async (t) => {
-        const server = await bootServer();
         const timer = await import("../../server/tasks/timer.js");
         const releaseRestore = Promise.withResolvers();
         const releaseRetired = Promise.withResolvers();
