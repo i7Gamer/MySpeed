@@ -18,10 +18,11 @@ const monthStart = (year, month) => new Date(year, month, 1);
  * month arrow away from the range it was describing.
  *
  * All time selects no dates at all, so an absent or unusable `to` answers with
- * the current month - the only month there is anything to say about.
+ * the current month. A future end in a shared URL cannot be navigated to
+ * either: keep the selected range, but open on the last selectable month.
  */
 export const monthToShow = (to, now = new Date()) => {
-    if (!(to instanceof Date) || Number.isNaN(to.getTime()))
+    if (!(to instanceof Date) || Number.isNaN(to.getTime()) || to > now)
         return monthStart(now.getFullYear(), now.getMonth());
 
     return monthStart(to.getFullYear(), to.getMonth());

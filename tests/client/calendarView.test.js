@@ -2,7 +2,8 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { monthToShow } from "../../client/src/common/components/DateRangePicker/calendarNav.js";
+import { isCurrentMonth, monthToShow } from "../../client/src/common/components/DateRangePicker/calendarNav.js";
+import { parseRangeParams } from "../../client/src/common/utils/TimeframeUtil.js";
 import { readSource } from "../helpers/source.js";
 
 const PICKER_DIR = path.resolve(fileURLToPath(import.meta.url), "..", "..", "..",
@@ -30,6 +31,16 @@ const NOW = new Date(2026, 7, 10);
 describe("monthToShow", () => {
     it("shows the month the range ends in", () => {
         assert.deepEqual(monthToShow(new Date(2025, 0, 7), NOW), new Date(2025, 0, 1));
+    });
+
+    it("opens a shared range ending in the future on the last selectable month", () => {
+        for (const from of ["2026-07-01", "2027-01-01"]) {
+            const {to} = parseRangeParams(new URLSearchParams({from, to: "2027-06-30"}), NOW);
+            const view = monthToShow(to, NOW);
+            assert.deepEqual(view, new Date(2026, 7, 1));
+            assert.equal(isCurrentMonth(view, NOW), true);
+            assert.deepEqual(to, new Date(2027, 5, 30), "leave the shared selection unchanged");
+        }
     });
 
     it("anchors to the first, so a 31st never rolls into the next month", () => {
