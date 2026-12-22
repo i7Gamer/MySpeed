@@ -1,4 +1,4 @@
-import React, {useState, useContext, useMemo} from "react";
+import React, {useState, useContext, useLayoutEffect, useMemo, useRef} from "react";
 import {Dialog, DialogHeader, DialogBody, DialogFooter} from "@/common/contexts/Dialog";
 import {FontAwesomeIcon} from "@fortawesome/react-fontawesome";
 import {faCheck, faExclamationTriangle, faQuestionCircle, faBolt, faGauge, faClock, faLeaf, faSeedling, faChevronDown} from "@fortawesome/free-solid-svg-icons";
@@ -84,6 +84,13 @@ const getNextRunDate = (cron, quietStart, quietEnd, timezone) => {
 export const FrequencyDialog = ({open, onClose}) => {
     const [config, reloadConfig] = useContext(ConfigContext);
     const node = useContext(NodeContext)[2] ?? readStored("currentNode") ?? null;
+    const displayedNode = useRef(node);
+    useLayoutEffect(() => {
+        displayedNode.current = node;
+        // Once this has unmounted it no longer knows: null leaves the choice
+        // to the stored selection. Nodes are switched on a page without it.
+        return () => { displayedNode.current = null; };
+    }, [node]);
     const {targets} = useContext(TargetsContext);
     const paused = useContext(StatusContext)[0]?.paused;
     const updateToast = useContext(ToastNotificationContext);
@@ -153,8 +160,10 @@ export const FrequencyDialog = ({open, onClose}) => {
         } finally {
             setSaving(false);
             // Either way: a partial save has to show up, or the dialog re-opens
-            // on a schedule that is no longer the stored one.
-            reloadConfig();
+            // on a schedule that is no longer the stored one. Named, because the
+            // stored selection can be another tab's, and read now, because this
+            // tab may have moved on while the save was pending.
+            reloadConfig({node: displayedNode.current});
         }
     };
 

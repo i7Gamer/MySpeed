@@ -154,6 +154,11 @@ describe("configuration restore and the live schedule", () => {
         assert.equal(rejected.status, 500);
         assert.equal(rejected.body.key, "cron");
         preceding.unchanged();
+        // Valid, but far past what the scheduler's parser can expand safely.
+        const oversized = await restore({cron: "*,".repeat(10_000) + "* * * * *"});
+        assert.equal(oversized.status, 500);
+        assert.equal(oversized.body.key, "cron");
+        preceding.unchanged();
         assert.deepEqual(await readPair(), ORIGINAL);
     });
 

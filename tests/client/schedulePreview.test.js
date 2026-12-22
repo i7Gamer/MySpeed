@@ -34,7 +34,7 @@ afterEach(async () => {
 });
 
 const mount = (ctx, initial = {}) => {
-    const requests = [];
+    const requests = [], reloads = [];
     let dispatch;
     ctx.mock.timers.enable({apis: ["setTimeout"]});
     globalThis.fetch = (url, init) => new Promise((resolve, reject) => {
@@ -52,7 +52,7 @@ const mount = (ctx, initial = {}) => {
             set(previous => ({...previous, ...changes}));
         });
         const providers = [
-            [ConfigContext, [state, () => {}]], [PreferencesContext, [{timeFormat: state.timeFormat}]],
+            [ConfigContext, [state, options => reloads.push(options)]], [PreferencesContext, [{timeFormat: state.timeFormat}]],
             [TargetsContext, {targets: state.targets}], [NodeContext, [[], null, state.node]],
             [StatusContext, [{paused: state.paused}]], [ToastNotificationContext, () => {}]
         ];
@@ -60,7 +60,7 @@ const mount = (ctx, initial = {}) => {
             h(FrequencyDialog, {open: state.open, onClose: () => set(prev => ({...prev, open: false}))}));
     };
     render(h(Fixture));
-    return {requests, update: changes => dispatch(changes), tick: (ms = 301) => act(() => ctx.mock.timers.tick(ms))};
+    return {requests, reloads, update: changes => dispatch(changes), tick: (ms = 301) => act(() => ctx.mock.timers.tick(ms))};
 };
 
 it("renders all five server wall times, including the skipped hour, in the chosen locale", async ctx => {
@@ -157,6 +157,31 @@ it("invalidates an old preview during save and pins both writes to the original 
         ["POST", "/api/config/schedulePreview"], ["PATCH", "/api/config/cron"],
         ["PATCH", "/api/config/scheduleOffset"]
     ]);
+});
+
+for (const [name, move, node] of [
+    ["another tab selects a different node", () => writeStored("currentNode", 37), 42],
+    ["this tab moves to a different node", rig => rig.update({node: 37}), 37]
+]) {
+    it(`reloads the settings of the node on screen when ${name} during a save`, async ctx => {
+        const rig = mount(ctx, {node: 42});
+        await act(async () => click(save()));
+        move(rig);
+        await rig.requests.find(({url}) => url.endsWith("/config/cron")).answer();
+        await rig.requests.find(({url}) => url.endsWith("/config/scheduleOffset")).answer();
+        assert.deepEqual(rig.reloads, [{node}]);
+    });
+}
+
+it("leaves the choice of node to the stored selection when the dialog is gone before a save ends", async ctx => {
+    // Nodes are switched on /nodes, where the header and this dialog unmount.
+    const {requests, reloads} = mount(ctx, {node: 42});
+    await act(async () => click(save()));
+    cleanup();
+    writeStored("currentNode", 37);
+    await requests.find(({url}) => url.endsWith("/config/cron")).answer();
+    await requests.find(({url}) => url.endsWith("/config/scheduleOffset")).answer();
+    assert.deepEqual(reloads, [{node: null}], "the node left behind must not replace the one on screen");
 });
 
 it("rejects scheduler-invalid rules, permits valid silent rules and avoids inventing old-node traffic", async ctx => {

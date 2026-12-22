@@ -218,6 +218,28 @@ describe("Statistics follows the shared history's actual invalidation events", (
         assert.doesNotMatch(rig.container.querySelector(".week-chart").textContent, /123 Mbps/);
     });
 
+    it("keeps an open provider switch comparison while the history refreshes behind it", async () => {
+        const rig = mount({stats: POPULATED_STATS});
+        await ready();
+        const opener = rig.container.querySelector(".provider-switch-trigger");
+        focus(opener);
+        click(opener);
+        const dialog = window.document.querySelector(".provider-switch");
+        assert.ok(dialog);
+
+        // Both ways the revision moves with nobody touching the page: a
+        // scheduled test ending, and coming back from another browser tab.
+        await complete(rig);
+        act(() => window.document.dispatchEvent(new window.Event("visibilitychange")));
+        await settle();
+
+        assert.ok(window.document.querySelector(".provider-switch") === dialog,
+            "a background refresh closed the dialog and dropped what was entered");
+        keydown(dialog, "Escape");
+        await settle();
+        assert.ok(focused() === opener, "the opener focus returns to was replaced");
+    });
+
     it("shows a same-target recent result while its aggregate refresh is pending", async () => {
         const test = {id: 1, targetId: 1, download: 111, upload: 22, ping: 3};
         const rig = mount({selectedTarget: 1, stats: POPULATED_STATS, recent: [test]});

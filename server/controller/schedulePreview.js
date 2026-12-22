@@ -1,6 +1,5 @@
 import { Op } from "sequelize";
-import { isValidCron } from "cron-validator";
-import { CRON_OPTIONS, retainedStart, scheduleGeneration, scheduleChangedSince } from "../tasks/timer.js";
+import { isSchedulable, retainedStart, scheduleGeneration, scheduleChangedSince } from "../tasks/timer.js";
 import { readScheduleConfig } from "./config.js";
 import { roundTargets } from "./targets.js";
 import { currentState as paused } from "./pause.js";
@@ -22,7 +21,7 @@ const samples = now => tests.findAll({
 });
 
 const calculate = async (cron, cancelled) => {
-    if (typeof cron !== "string" || cron.length > 255 || !isValidCron(cron, CRON_OPTIONS))
+    if (!isSchedulable(cron))
         return {state: "invalid"};
     const generation = scheduleGeneration();
     const stale = () => cancelled() || scheduleChangedSince(generation);

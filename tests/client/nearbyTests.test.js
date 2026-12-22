@@ -2,6 +2,7 @@ import {afterEach, describe, it} from "node:test";
 import assert from "node:assert/strict";
 import {act, cleanup, click, createElement as h, render, settle, window} from "../helpers/renderHarness.js";
 import {useState} from "react";
+import i18next from "i18next";
 import {AlertProvider} from "@/common/contexts/Alert";
 import {ConfigContext} from "@/common/contexts/Config";
 import {PreferencesContext} from "@/common/contexts/Preferences";
@@ -21,9 +22,10 @@ const button = () => select(".detail-nearby button");
 const text = () => select(".detail-nearby").textContent;
 const respond = (changes, status = 200) => new Response(JSON.stringify({...reply, ...changes}), {status});
 const originalFetch = globalThis.fetch;
-afterEach(() => {
+afterEach(async () => {
     globalThis.fetch = originalFetch;
     cleanup();
+    await i18next.changeLanguage("en");
 });
 
 const mount = overrides => {
@@ -72,11 +74,20 @@ describe("failure comparison in test details", () => {
         assert.equal(button().getAttribute("aria-expanded"), "true");
         assert.match(text(), /within 5 minutes/);
         assert.match(text(), /does not identify the cause/);
-        assert.match(text(), /#8Completed-30[.,]125 s.*#9No result/);
+        assert.match(text(), /#8Completed-30\.125 s.*#9No result/);
         assert.doesNotMatch(text(), /192\.0\.2|private|unreachable/i);
         click(button());
         assert.equal(select(".detail-nearby li"), null);
         assert.equal(requests.length, 1);
+    });
+
+    it("writes the offset with the interface language's separator, not the browser's", async () => {
+        await i18next.changeLanguage("de");
+        globalThis.fetch = async () => respond({});
+        mount();
+        click(button());
+        await settle();
+        assert.match(text(), /-30,125/);
     });
 
     it("recognises a stored failure with no text and handles a coincident and later test", async () => {

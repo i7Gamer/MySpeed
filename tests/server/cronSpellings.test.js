@@ -1,7 +1,8 @@
 import { describe, it, afterEach } from "node:test";
 import assert from "node:assert/strict";
+import { isValidCron } from "cron-validator";
 import * as timer from "../../server/tasks/timer.js";
-import { validateInput } from "../../server/controller/config.js";
+import { configDefaults, validateInput } from "../../server/controller/config.js";
 import { walkSources } from "../helpers/source.js";
 
 /**
@@ -73,30 +74,59 @@ describe("the cron spellings the server takes", () => {
     });
 
     /**
-     * And every door asks with the same options, which is the whole point of
-     * naming them once. Read from the source because the failure this catches
-     * is a fourth call site added later with no options at all - behaviourally
-     * invisible until an operator types a day name into whichever path that
-     * one guards.
+     * A valid spelling can still be too long to hand to the scheduler. Its
+     * cron-parser 4.x expands every item of a list with no ceiling, so a
+     * restore's 50 MB of "*,*,*" exhausted the heap - after it was stored.
      */
-    it("asks with the shared options wherever it asks", () => {
-        // Found rather than listed, which is the difference between catching
-        // the fourth call site and describing it: a hard-coded pair of files
-        // passes over a door added in a third one, which is the whole failure
-        // this is for. The declaration in util/ is not a door.
-        const doors = walkSources("server")
-            .map(({path, source}) => ({
-                path,
-                calls: source.split("\n").filter((line) => /(?<!const )\bisValidCron\(/.test(line))
-            }))
-            .filter((door) => door.calls.length > 0 && !/util\/cron\.js$/.test(door.path));
+    it("takes an expression up to the stored length and nothing past it", async () => {
+        const list = "0,".repeat((timer.MAX_CRON_LENGTH - "0 * * * *".length) / 2);
+        const longest = `${list}0 * * * *`;
+        const tooLong = `${list}00 * * * *`;
 
-        assert.ok(doors.length >= 2,
-            `only ${doors.length} cron doors found - the scan is reading the wrong tree`);
+        assert.equal(longest.length, timer.MAX_CRON_LENGTH);
+        assert.equal(tooLong.length, timer.MAX_CRON_LENGTH + 1);
+        for (const expression of [longest, tooLong])
+            assert.equal(isValidCron(expression, timer.CRON_OPTIONS), true, "only the length may decide this");
 
-        for (const {path, calls} of doors)
-            for (const call of calls)
-                assert.match(call, /CRON_OPTIONS/,
-                    `${path} asks a narrower question than the scheduler answers: ${call.trim()}`);
+        assert.deepEqual(await validateInput("cron", longest), {value: longest});
+        assert.equal(await validateInput("cron", tooLong), "Not a valid cron expression");
+    });
+
+    it("falls back to the default for an oversized expression already stored", () => {
+        const stored = "0,".repeat(timer.MAX_CRON_LENGTH) + "0 4 1 1 *";
+        assert.equal(timer.nextRun(stored), null);
+
+        timer.startTimer(stored);
+        const fallback = timer.currentJob()?.nextInvocation().getTime();
+        timer.stopTimer();
+        timer.startTimer(configDefaults.cron);
+        assert.equal(fallback, timer.currentJob().nextInvocation().getTime(),
+            "a boot must not hand the scheduler what the door refuses");
+    });
+
+    it("refuses a list that merely stringifies to an expression", async () => {
+        assert.equal(await validateInput("cron", ["0 * * * *"]), "Not a valid cron expression");
+    });
+
+    /**
+     * And every door asks through isSchedulable, which carries the options and
+     * the length together. Read from the source because the failure this
+     * catches is a call site added later that asks cron-validator directly -
+     * behaviourally invisible until an operator types a day name, or a restore
+     * brings an endless list, into whichever path that one guards.
+     */
+    it("asks the shared question wherever it asks", () => {
+        // Found rather than listed: a hard-coded set of files passes over a
+        // door added in another one, which is the whole failure this is for.
+        const sources = walkSources("server");
+        const using = (pattern) => sources.filter(({source}) => pattern.test(source))
+            .map(({path}) => path);
+
+        assert.deepEqual(using(/from ["']cron-validator["']/), ["server/tasks/timer.js"],
+            "ask timer.isSchedulable rather than cron-validator");
+        assert.deepEqual(using(/\bisSchedulable\(/).sort(), ["server/controller/config.js",
+            "server/controller/schedulePreview.js", "server/tasks/timer.js"]);
+        const timerSource = sources.find(({path}) => path === "server/tasks/timer.js").source;
+        assert.equal(timerSource.match(/\bisValidCron\(/g).length, 1, "only isSchedulable may ask directly");
     });
 });
