@@ -6,6 +6,10 @@ const SCRIPT_DIRECTORY = path.dirname(fileURLToPath(import.meta.url));
 const PROJECT_ROOT = path.resolve(SCRIPT_DIRECTORY, "..");
 const DEFAULT_ENTRYPOINT = "server/index.js";
 const HARFBUZZ_PACKAGE = "harfbuzzjs";
+// vercel/satori#976 moved shaping into its own layout WASM. Keep an explicit
+// qualified version: a missing dependency on a different release is not proof.
+const SATORI_WITH_INTEGRATED_SHAPING = "0.65.0";
+const QUALIFIED_UNUSED_HARFBUZZ = "0.10.0";
 const HARFBUZZ_ADAPTER = path.join(SCRIPT_DIRECTORY, "binary", "embedded-harfbuzz.mjs");
 const PRODUCTION_EXTERNALS = ["pg", "pg-hstore"];
 const WINDOWS_TARGET_PREFIX = "bun-windows-";
@@ -66,6 +70,7 @@ export const createHarfBuzzPlugin = (adapterPath) => ({
 
 export const assertCompatibleHarfBuzz = ({
     installedVersion,
+    satoriVersion,
     satoriDependency,
     directDependency,
 }) => {
@@ -73,6 +78,8 @@ export const assertCompatibleHarfBuzz = ({
         throw new Error(`${HARFBUZZ_PACKAGE} must be declared as a direct dependency`);
     if (directDependency !== installedVersion)
         throw new Error(`Direct ${HARFBUZZ_PACKAGE} dependency ${directDependency} does not match installed ${installedVersion}`);
+    if (satoriVersion === SATORI_WITH_INTEGRATED_SHAPING && satoriDependency === undefined
+        && installedVersion === QUALIFIED_UNUSED_HARFBUZZ) return;
     if (satoriDependency !== installedVersion)
         throw new Error(`Satori requires ${HARFBUZZ_PACKAGE} ${satoriDependency}, but ${installedVersion} is installed`);
 };
@@ -84,11 +91,14 @@ export const checkInstalledHarfBuzz = (root = PROJECT_ROOT) => {
     const satori = readJson(path.join(root, "node_modules", "satori", "package.json"));
     const harfbuzz = readJson(path.join(root, "node_modules", HARFBUZZ_PACKAGE, "package.json"));
 
+    const satoriDependency = satori.dependencies?.[HARFBUZZ_PACKAGE];
     assertCompatibleHarfBuzz({
         installedVersion: harfbuzz.version,
-        satoriDependency: satori.dependencies?.[HARFBUZZ_PACKAGE],
+        satoriVersion: satori.version,
+        satoriDependency,
         directDependency: project.dependencies?.[HARFBUZZ_PACKAGE],
     });
+    return satoriDependency !== undefined;
 };
 
 export const createBuildOptions = ({
@@ -98,6 +108,7 @@ export const createBuildOptions = ({
     target,
     windowsVersion,
     adapterPath = HARFBUZZ_ADAPTER,
+    useHarfBuzzAdapter = true,
 }) => {
     const compile = {
         autoloadPackageJson: true,
@@ -110,7 +121,7 @@ export const createBuildOptions = ({
         root,
         entrypoints: [path.resolve(root, entrypoint)],
         external: [...PRODUCTION_EXTERNALS],
-        plugins: [createHarfBuzzPlugin(adapterPath)],
+        plugins: useHarfBuzzAdapter ? [createHarfBuzzPlugin(adapterPath)] : [],
         compile,
     };
 };
@@ -120,8 +131,8 @@ export const buildBinary = async (configuration, build = globalThis.Bun?.build,
     assertQualifiedBunRuntime(runtimeVersion);
     if (!build) throw new Error("Standalone binaries must be built with Bun");
 
-    checkInstalledHarfBuzz(configuration.root);
-    const result = await build(createBuildOptions(configuration));
+    const useHarfBuzzAdapter = checkInstalledHarfBuzz(configuration.root);
+    const result = await build(createBuildOptions({...configuration, useHarfBuzzAdapter}));
     if (!result.success) {
         for (const log of result.logs) console.error(log);
         throw new Error("Standalone binary compilation failed");

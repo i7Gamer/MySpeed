@@ -143,6 +143,28 @@ describe("the build-only HarfBuzz replacement", () => {
         }), /direct dependency/);
     });
 
+    it("omits the legacy adapter only for the qualified integrated shaper", async () => {
+        const root = compatibleProject();
+        const metadata = path.join(root, "node_modules", "satori", "package.json");
+        try {
+            fs.writeFileSync(metadata, JSON.stringify({version: "0.65.0", dependencies: {}}));
+            await buildBinary({root, entrypoint: "entry.js", outfile: "binary"}, async options => {
+                assert.deepEqual(options.plugins, []);
+                return {success: true, logs: []};
+            }, QUALIFIED_BUN_VERSION);
+            for (const version of ["0.64.3", "0.65.1"]) {
+                fs.writeFileSync(metadata, JSON.stringify({version, dependencies: {}}));
+                assert.throws(() => checkInstalledHarfBuzz(root), /Satori requires harfbuzzjs/);
+            }
+            fs.writeFileSync(metadata, JSON.stringify({version: "0.65.0", dependencies: {harfbuzzjs: "0.10.1"}}));
+            assert.throws(() => checkInstalledHarfBuzz(root), /Satori requires harfbuzzjs/);
+            assert.throws(() => assertCompatibleHarfBuzz({satoriVersion: "0.65.0",
+                installedVersion: "0.10.1", directDependency: "0.10.1"}), /Satori/);
+        } finally {
+            fs.rmSync(root, {recursive: true, force: true});
+        }
+    });
+
     it("checks the installed graph before handing semantic options to Bun", async () => {
         const root = compatibleProject();
         let received;
@@ -156,6 +178,7 @@ describe("the build-only HarfBuzz replacement", () => {
 
             assert.equal(result.success, true);
             assert.deepEqual(received.entrypoints, [path.join(root, "entry.js")]);
+            assert.deepEqual(received.plugins.map(plugin => plugin.name), ["embedded-harfbuzz"]);
         } finally {
             fs.rmSync(root, {recursive: true, force: true});
         }
