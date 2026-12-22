@@ -708,7 +708,10 @@ export const Statistics = () => {
        any ordinary width the two share a line and the page keeps a row it was
        spending on whitespace. They separate on their own where they no longer
        fit - see .toolbar-second-row. */
-    const switchComparison = <ProviderSwitch key={JSON.stringify([scopeKey, historyRevision])} node={currentNode}/>;
+    // Keyed on the scope alone. The history revision also moves when a run ends
+    // or the browser tab regains focus, which closed the open dialog and dropped
+    // the date - and today's tests are never part of this comparison anyway.
+    const switchComparison = <ProviderSwitch key={scopeKey} node={currentNode}/>;
     const compareRow = dateRange ? (
         <div className="statistics-compare-row">
             {/* The sentence's place, held whether or not there is a sentence.
