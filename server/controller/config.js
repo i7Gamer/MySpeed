@@ -12,7 +12,6 @@ import { asDataObject, triggerEvent, withoutSecrets } from './integrations.js';
 import { NODE_NAME_LIMIT, nodeNameProblem } from '../util/nodeName.js';
 import bcrypt from 'bcryptjs';
 import * as timer from '../tasks/timer.js';
-import cron from 'cron-validator';
 import db, { SQLITE_STORAGE_PATH } from '../config/database.js';
 import { toErrorMessage } from '../util/helpers.js';
 import fs from 'node:fs';
@@ -548,12 +547,12 @@ export const validateInput = async (key, value) => {
         value = await bcrypt.hash(value, PASSWORD_HASH_ROUNDS);
     }
 
-    // The scheduler's own options rather than this door's own idea of them -
-    // see CRON_OPTIONS in tasks/timer.js. Asked with the defaults, this refused
+    // The scheduler's own question rather than this door's own idea of it -
+    // see isSchedulable in tasks/timer.js. Asked with the defaults, this refused
     // "0 0 * * MON" and the other standard crontab spellings both engines
     // behind it run, so the frequency dialog drew a next-test line for an
     // expression the save then rejected as invalid.
-    if (key === "cron" && !cron.isValidCron(value.toString(), timer.CRON_OPTIONS))
+    if (key === "cron" && !timer.isSchedulable(value))
         return "Not a valid cron expression";
 
     if ((key === "quietHoursStart" || key === "quietHoursEnd") && !isValidTimeOfDay(value.toString()))

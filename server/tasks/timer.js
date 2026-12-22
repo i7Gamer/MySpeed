@@ -33,10 +33,10 @@ const isValidTimezone = (timezone) => zoneFromName(timezone) !== serverZone;
  * standard crontab.guru expression the dialog itself links to.
  *
  * It lives here, beside the schedule these options describe, and the
- * controller's door reads it from here: the three places that ask - startTimer
- * and nextRun below, and validateInput in controller/config.js - have to ask
- * the same question, or which spellings an instance takes depends on which
- * door the value arrived through.
+ * controller's door reads it from here: the places that ask - startTimer and
+ * nextRun below, validateInput in controller/config.js and the schedule preview -
+ * have to ask the same question, which is isSchedulable, or which spellings an
+ * instance takes depends on which door the value arrived through.
  *
  * Deliberately no `seconds`. Both engines read a six-field expression, but
  * everything around them is minute-granular: OFFSET_MIN_DELAY_MS is half the
@@ -48,6 +48,21 @@ const isValidTimezone = (timezone) => zoneFromName(timezone) !== serverZone;
  * stays refused whatever is passed here.
  */
 export const CRON_OPTIONS = {alias: true, allowSevenAsSunday: true};
+
+/**
+ * The longest expression any door takes: the width of the column it is stored
+ * in, which SQLite does not enforce.
+ *
+ * node-schedule's cron-parser 4.x expands every item of a list with no ceiling
+ * of its own (GHSA: "Unbounded cron field expansion"), and cron-validator calls
+ * a megabyte of "*,*,*" valid - so without this a saved or restored expression
+ * could exhaust the heap, and again on every start after it.
+ */
+export const MAX_CRON_LENGTH = 255;
+
+/** The one question every door asks before an expression reaches a parser. */
+export const isSchedulable = (cron) => typeof cron === "string" && cron.length <= MAX_CRON_LENGTH
+    && isValidCron(cron, CRON_OPTIONS);
 
 let job;
 let currentCron;
@@ -238,7 +253,7 @@ export const startTimer = (cron, timezone, stage = null) => {
      * existed at all, tests never ran again, and nothing said why. The stored
      * value is left alone either way, for the operator to see and fix.
      */
-    if (!isValidCron(cron, CRON_OPTIONS)) {
+    if (!isSchedulable(cron)) {
         // `if (job)` rather than a comparison against undefined: node-schedule
         // answers null for a rule it cannot compile, and a null job is no
         // schedule at all - printing "keeping the running schedule" over one
@@ -424,7 +439,7 @@ const MAX_QUIET_OCCURRENCES = 1500;
  */
 export const nextRun = (cron = currentCron, quietHours = null, timezone = currentTimezone,
     {quietTimezone = timezone, after} = {}) => {
-    if (!cron || !isValidCron(cron, CRON_OPTIONS)) return null;
+    if (!isSchedulable(cron)) return null;
 
     try {
         // The same zone the job itself was scheduled in, or this announces a
