@@ -12,6 +12,9 @@ const ROOT = new URL("../../", import.meta.url);
 // The deadline includes listener close. Leave headroom for a busy runner so
 // the intentionally stuck job reaches the scheduled-callbacks diagnostic.
 const FIXTURE_TIMEOUT_MS = 500;
+// Only stops a child that never exits. It also covers loading the server and
+// running every migration, so it must not be the deadline that decides.
+const CHILD_BACKSTOP_MS = 60_000;
 
 it("fails its isolated process when a scheduled callback cannot finish", async t => {
     const scratch = await mkdtemp(path.join(os.tmpdir(), "myspeed-teardown-deadline-"));
@@ -34,7 +37,7 @@ it("fails its isolated process when a scheduled callback cannot finish", async t
         ["--import", "./tests/helpers/register.mjs", "--input-type=module", "-e", fixture], {
             cwd: fileURLToPath(ROOT),
             env: {...process.env, TMP: scratch, TEMP: scratch, TMPDIR: scratch},
-            timeout: 5_000
+            timeout: CHILD_BACKSTOP_MS
         }), error => {
         assert.equal(error.code, 1, "child must fail on its own deadline rather than the parent's kill");
         assert.match(error.stderr, /MySpeed test teardown.*scheduled callbacks.*running=1/);
