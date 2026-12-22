@@ -173,6 +173,17 @@ for (const [name, move, node] of [
     });
 }
 
+it("leaves the choice of node to the stored selection when the dialog is gone before a save ends", async ctx => {
+    // Nodes are switched on /nodes, where the header and this dialog unmount.
+    const {requests, reloads} = mount(ctx, {node: 42});
+    await act(async () => click(save()));
+    cleanup();
+    writeStored("currentNode", 37);
+    await requests.find(({url}) => url.endsWith("/config/cron")).answer();
+    await requests.find(({url}) => url.endsWith("/config/scheduleOffset")).answer();
+    assert.deepEqual(reloads, [{node: null}], "the node left behind must not replace the one on screen");
+});
+
 it("rejects scheduler-invalid rules, permits valid silent rules and avoids inventing old-node traffic", async ctx => {
     const {requests, tick} = mount(ctx, {cron: "0 0 31 4 1"});
     tick();

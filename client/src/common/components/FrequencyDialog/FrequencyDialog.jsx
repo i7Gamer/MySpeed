@@ -85,7 +85,12 @@ export const FrequencyDialog = ({open, onClose}) => {
     const [config, reloadConfig] = useContext(ConfigContext);
     const node = useContext(NodeContext)[2] ?? readStored("currentNode") ?? null;
     const displayedNode = useRef(node);
-    useLayoutEffect(() => { displayedNode.current = node; }, [node]);
+    useLayoutEffect(() => {
+        displayedNode.current = node;
+        // Once this has unmounted it no longer knows: null leaves the choice
+        // to the stored selection. Nodes are switched on a page without it.
+        return () => { displayedNode.current = null; };
+    }, [node]);
     const {targets} = useContext(TargetsContext);
     const paused = useContext(StatusContext)[0]?.paused;
     const updateToast = useContext(ToastNotificationContext);
