@@ -4,15 +4,16 @@ import {ConfigContext} from "@/common/contexts/Config";
 import {NodeContext} from "@/common/contexts/Node";
 import {TargetsContext} from "@/common/contexts/Targets";
 import {SpeedtestContext} from "@/common/contexts/Speedtests";
+import {appLocale} from "@/common/utils/FormatUtil";
 import {jsonRequest} from "@/common/utils/RequestUtil";
 import {targetColour} from "@/common/utils/TargetUtil";
 
 const MINUTES = 5;
 const WINDOW_MS = MINUTES * 60 * 1000;
 const positiveId = id => Number.isSafeInteger(id) && id > 0;
-const seconds = new Intl.NumberFormat(undefined, {
+const formatSeconds = offsetMs => new Intl.NumberFormat(appLocale(), {
     signDisplay: "exceptZero", maximumFractionDigits: 3, useGrouping: false
-});
+}).format(offsetMs / 1000);
 
 // Never treat an older node's unrelated payload, a changed set of targets
 // or a truncated comparison as evidence that there was no nearby test.
@@ -85,7 +86,7 @@ const Comparison = ({test, ids, node}) => {
                                             <>
                                                 <strong>{result.failed ? t("failed") : t("test.nearby.completed")}</strong>
                                                 <span>{t("test.details.seconds", {
-                                                    seconds: seconds.format(result.offsetMs / 1000)
+                                                    seconds: formatSeconds(result.offsetMs)
                                                 })}</span>
                                             </>
                                         ) : <span>{t("test.nearby.missing")}</span>}
