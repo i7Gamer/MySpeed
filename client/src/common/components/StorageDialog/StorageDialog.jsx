@@ -1,5 +1,5 @@
 import "./styles.sass";
-import React, {useCallback, useEffect, useId, useRef, useState} from "react";
+import React, {useCallback, useEffect, useId, useLayoutEffect, useRef, useState} from "react";
 import {Dialog, DialogHeader, DialogBody} from "@/common/contexts/Dialog";
 import {t} from "i18next";
 import {FontAwesomeIcon} from "@fortawesome/react-fontawesome";
@@ -34,6 +34,11 @@ export const StorageDialog = ({open, onClose}) => {
         closingListeners.current.forEach(listener => listener());
     }, []);
     const session = useStorageSession(open, subscribeToClosing);
+    // Asked by writes that outlive their tab. The tabs unmount with the dialog,
+    // so only this component can still say which instance is on screen.
+    const displayedNode = useRef(session.scope);
+    useLayoutEffect(() => { displayedNode.current = session.scope; }, [session.scope]);
+    const isDisplayed = useCallback(node => displayedNode.current === node, []);
     const [result, setResult] = useState(null);
     const storageSize = result?.session === session ? result.storage : EMPTY_STORAGE;
     const [currentTab, setCurrentTab] = useState(TABS[0].id);
@@ -117,8 +122,8 @@ export const StorageDialog = ({open, onClose}) => {
                             </div>
                             <div className="storage-manager" role="tabpanel"
                                  id={`${tablistId}-panel`} aria-labelledby={tabId(currentTab)}>
-                                {currentTab === TABS[0].id && <Speedtests open={open} subscribeToClosing={subscribeToClosing} tests={storageSize?.testCount} close={close}/>}
-                                {currentTab === TABS[1].id && <Configuration open={open} subscribeToClosing={subscribeToClosing} close={close}/>}
+                                {currentTab === TABS[0].id && <Speedtests open={open} subscribeToClosing={subscribeToClosing} isDisplayed={isDisplayed} tests={storageSize?.testCount} close={close}/>}
+                                {currentTab === TABS[1].id && <Configuration open={open} subscribeToClosing={subscribeToClosing} isDisplayed={isDisplayed} close={close}/>}
                             </div>
                         </div>
                     </DialogBody>

@@ -13,13 +13,14 @@ import {FontAwesomeIcon} from "@fortawesome/react-fontawesome";
 import ToggleSwitch from "@/common/components/ToggleSwitch";
 import {faClockRotateLeft, faFileExport, faFileImport} from "@fortawesome/free-solid-svg-icons";
 
-export default ({open, subscribeToClosing, close}) => {
+export default ({open, subscribeToClosing, isDisplayed, close}) => {
     const session = useStorageSession(open, subscribeToClosing);
     // A switch also clears the opt-in to include secrets in the export.
-    return <ConfigurationTab key={`${session.scope}:${open}`} session={session} close={close}/>;
+    return <ConfigurationTab key={`${session.scope}:${open}`} session={session}
+                             isDisplayed={isDisplayed} close={close}/>;
 };
 
-const ConfigurationTab = ({session, close}) => {
+const ConfigurationTab = ({session, isDisplayed, close}) => {
     const node = session.scope;
     const [, reloadConfig] = useContext(ConfigContext);
     const {reloadTargets} = useContext(TargetsContext);
@@ -32,6 +33,14 @@ const ConfigurationTab = ({session, close}) => {
     // carries node passwords, integration tokens and the admin password hash.
     const [includeSecrets, setIncludeSecrets] = useState(false);
 
+    // The list of nodes belongs to the local instance whichever one is shown;
+    // reloadTargets drops a node that is no longer displayed by itself.
+    const refreshInPlace = () => {
+        if (session.active || isDisplayed(node)) reloadConfig({node});
+        reloadTargets({node});
+        if (isLocalNode(node)) updateNodes();
+    };
+
     // Rebuilding all providers at the same URL is only safe if that would
     // reopen this instance. Never overwrite another tab's selection to do it.
     const refreshAfterReplacement = () => {
@@ -39,9 +48,7 @@ const ConfigurationTab = ({session, close}) => {
         if (isLocalNode(stored) ? isLocalNode(node) : stored === String(node))
             return window.location.reload();
 
-        reloadConfig({node});
-        reloadTargets({node});
-        if (isLocalNode(node)) updateNodes();
+        refreshInPlace();
     };
 
     // Every action below answers with a toast either way: the helpers hand
@@ -80,6 +87,10 @@ const ConfigurationTab = ({session, close}) => {
         // file that would not go back and every stored key to bisect by hand -
         // which is exactly what the server had already worked out and sent.
         const body = res?.ok ? null : await res?.json().catch(() => null);
+        const scheduleFailed = body?.committed === true && body.scheduleApplied === false;
+        // Replaced on the server whether or not the dialog is still open. Once
+        // it is closed the page is not reloaded: the reader has moved on.
+        if (scheduleFailed || (res?.ok && !session.active)) refreshInPlace();
         if (!session.active) return;
 
         if (res?.ok) {
@@ -89,7 +100,7 @@ const ConfigurationTab = ({session, close}) => {
             return;
         }
 
-        if (body?.committed === true && body.scheduleApplied === false)
+        if (scheduleFailed)
             return updateToast(t("storage.import_config_schedule_pending"), "orange");
 
         // Left open on a refusal, the way the tests tab beside it is: closing
@@ -109,6 +120,7 @@ const ConfigurationTab = ({session, close}) => {
 
         setDeleteWarning(false);
         request("/storage/config", "DELETE", {}, {}, {node}).then((res) => {
+            if (res.ok && !session.active) refreshInPlace();
             if (!session.active) return;
             if (!res.ok) return updateToast(t("dropdown.changes_unsaved"), "red");
 

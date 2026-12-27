@@ -54,7 +54,7 @@ const drift = () => window.localStorage.setItem("currentNode", "9");
 // Real dialog and refresh providers. Only the selected node, picker, download,
 // navigation and HTTP boundary are controlled. No request reaches a server.
 const mount = async (initialNode, {beforeOpen = noop, answer = noop, preferences = {}, fileData = {targets: []}} = {}) => {
-    const calls = [], toasts = [], downloads = [], reloads = [];
+    const calls = [], toasts = [], downloads = [], reloads = [], nodeUpdates = [];
     let select, open, picker;
     const location = {reload: () => reloads.push("reload")};
     globalThis.window = new Proxy(window, {get: (target, key) => {
@@ -86,7 +86,7 @@ const mount = async (initialNode, {beforeOpen = noop, answer = noop, preferences
         const [visible, show] = useState(false);
         select = change;
         open = show;
-        return h(NodeContext.Provider, {value: [[], noop, node]},
+        return h(NodeContext.Provider, {value: [[], () => nodeUpdates.push("nodes"), node]},
             h(TargetsProvider, null, h(SpeedtestProvider, null, h(StorageDialog, {open: visible, onClose: noop}))));
     };
     render(h(MemoryRouter, null, h(AlertProvider, null,
@@ -99,7 +99,7 @@ const mount = async (initialNode, {beforeOpen = noop, answer = noop, preferences
     beforeOpen();
     await act(async () => open(true));
     return {
-        calls, toasts, downloads, reloads,
+        calls, toasts, downloads, reloads, nodeUpdates,
         routes: () => calls.map(({method, url}) => method + " " + url),
         select: async node => act(async () => {
             window.localStorage.setItem("currentNode", String(node));
@@ -408,4 +408,83 @@ it("leaves the list alone when clearing the history fails after the dialog close
     await settle();
     assert.deepEqual(view.routes(), before);
     assert.deepEqual(view.toasts, []);
+});
+
+// Each write is held at the server while its dialog closes.
+const LATE_SETTINGS = {
+    retention: async () => {
+        custom();
+        type("90");
+        press(t("dialog.save"));
+    },
+    import: async view => {
+        configure();
+        press(t("storage.import"));
+        await view.pick();
+    },
+    reset: async () => {
+        configure();
+        press(t("storage.reset"));
+        press(t("storage.confirm_reset"));
+    }
+};
+const committedOnly = () => new Response(
+    JSON.stringify({committed: true, scheduleApplied: false}), {status: 500});
+const refused = () => new Response(JSON.stringify({}), {status: 500});
+
+const finishAfterClose = async (action, node, response, leaves) => {
+    const held = Promise.withResolvers();
+    const view = await mount(node, {answer: (url, method) => method !== "GET" ? held.promise : null});
+    await LATE_SETTINGS[action](view);
+    await settle();
+    assert.equal(view.calls.filter(call => call.method !== "GET").length, 1, "the write was sent");
+    dismissDuringFade();
+    if (leaves) await view.select(9);
+    await settle();
+    const before = view.calls.length;
+    await act(async () => held.resolve(response));
+    await settle();
+    assert.deepEqual(view.toasts, []);
+    assert.deepEqual(view.reloads, [], "a closed dialog must not reload the page under the reader");
+    return {routes: view.routes().slice(before).sort(), nodeUpdates: view.nodeUpdates.length};
+};
+
+for (const [node, root] of [[7, "/api/nodes/7"], [0, "/api"]]) {
+    for (const [action, respond, name] of [
+        ["retention", () => json({}), "saved retention"],
+        ["import", () => json({}), "settings import"],
+        ["import", committedOnly, "settings import whose schedule failed"],
+        ["reset", () => json({}), "factory reset"]
+    ]) {
+        const replaces = action !== "retention";
+        const localNodes = Number(replaces && node === 0);
+
+        it("applies a " + name + " that lands after the dialog closed on node " + node, async () => {
+            assert.deepEqual(await finishAfterClose(action, node, respond(), false), {
+                routes: ["GET " + root + "/config", ...(replaces ? ["GET " + root + "/targets"] : [])],
+                nodeUpdates: localNodes
+            });
+        });
+
+        it("keeps a late " + name + " on node " + node + " away from the node now displayed", async () => {
+            assert.deepEqual(await finishAfterClose(action, node, respond(), true),
+                {routes: [], nodeUpdates: localNodes});
+        });
+    }
+
+    for (const action of Object.keys(LATE_SETTINGS)) {
+        it("refreshes nothing when a late " + action + " is refused on node " + node, async () => {
+            assert.deepEqual(await finishAfterClose(action, node, refused(), false), {routes: [], nodeUpdates: 0});
+        });
+    }
+}
+
+it("shows imported settings behind the open dialog when only their schedule failed", async () => {
+    const view = await mount(7, {answer: (url, method) => method === "PUT" ? committedOnly() : null});
+    await LATE_SETTINGS.import(view);
+    await settle();
+    assert.deepEqual(view.toasts, [[t("storage.import_config_schedule_pending"), "orange"]]);
+    assert.deepEqual(view.routes().slice(-2).sort(), ["GET /api/nodes/7/config", "GET /api/nodes/7/targets"]);
+    assert.deepEqual(view.reloads, []);
+    assert.ok(!dialog().classList.contains("dialog-hidden"));
 });
