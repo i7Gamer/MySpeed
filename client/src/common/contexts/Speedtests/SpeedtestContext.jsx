@@ -1,9 +1,10 @@
-import React, {useState, createContext, useContext, useEffect, useCallback, useMemo, useRef} from "react";
+import React, {useState, createContext, useContext, useEffect, useLayoutEffect, useCallback, useMemo, useRef} from "react";
 import {useSearchParams} from "react-router-dom";
 import {jsonRequest} from "@/common/utils/RequestUtil";
 import {runJustFinished} from "@/common/utils/StatusUtil";
 import {StatusContext} from "@/common/contexts/Status";
 import {NodeContext} from "@/common/contexts/Node";
+import {LOCAL_NODE} from "@/common/contexts/Node/nodeSelection";
 import {ConfigContext} from "@/common/contexts/Config";
 import {TargetsContext} from "@/common/contexts/Targets";
 import {
@@ -421,10 +422,21 @@ export const SpeedtestProvider = (props) => {
         refreshTests();
     }, [refreshTests]);
 
-    const reloadTests = useCallback(options => {
+    // What is on screen now, for a caller that outlived its render: a storage
+    // action can finish after its dialog closed and the reader moved on. A
+    // reload naming an instance that is no longer displayed is dropped, since
+    // its rows would land in another instance's list.
+    const displayed = useRef(null);
+    useLayoutEffect(() => {
+        displayed.current = {node: Number(currentNode ?? LOCAL_NODE), load: loadInitialTests};
+    }, [currentNode, loadInitialTests]);
+
+    const reloadTests = useCallback(async options => {
+        const {node, load} = displayed.current;
+        if (options?.node !== undefined && options.node !== node) return;
         setHistoryRevision(revision => revision + 1);
-        return loadInitialTests(options);
-    }, [loadInitialTests]);
+        return load(options);
+    }, []);
 
     // The node the rows in hand belong to, so the effect below can tell a node
     // switch apart from a range change riding in through loadInitialTests.

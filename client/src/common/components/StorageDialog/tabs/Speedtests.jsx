@@ -127,10 +127,11 @@ const HistoryTab = ({session, tests, close}) => {
 
         setDeleteWarning(false);
         request("/storage/tests/history", "DELETE", {}, {}, {node}).then((res) => {
+            // The rows are gone whether or not the dialog is still open.
+            if (res.ok) reloadTests({node});
             if (!session.active) return;
             if (!res.ok) return updateToast(t("dropdown.changes_unsaved"), "red");
 
-            reloadTests({node});
             updateToast(t("storage.history_cleared"), "green", faTrashCan);
             close();
         }).catch(() => {
@@ -167,8 +168,8 @@ const HistoryTab = ({session, tests, close}) => {
             const data = await chooseAndReadJson();
             if (data === null || !session.active) return;
             let result = await restoreHistoryFile(data, node, undefined, session.signal);
-            if (!session.active) return;
             if (result.state === "confirmation-required") {
+                if (!session.active) return;
                 const repeat = result.confirmation.state === "acknowledged";
                 const label = repeat ? t("storage.import_again") : t("storage.import_resume");
                 const description = repeat ? t("storage.import_again_warning") : t("storage.import_resume_desc");
@@ -181,9 +182,11 @@ const HistoryTab = ({session, tests, close}) => {
                     return;
                 }
                 result = await restoreHistoryFile(data, node, result.confirmation, session.signal);
-                if (!session.active) return;
             }
             const {state, total, imported, skipped} = result;
+            // Once sent, a restore finishes without its dialog.
+            if (state === "complete" && imported) reloadTests({node});
+            if (!session.active) return;
             if (state === "confirmation-expired") {
                 returnImportFocus.current = session.active;
                 return updateToast(t("storage.import_confirmation_expired"), "orange");
@@ -200,7 +203,6 @@ const HistoryTab = ({session, tests, close}) => {
                     ? t("storage.tests_imported_partial", {imported, skipped})
                     : t("storage.tests_imported"),
                 skipped ? "orange" : "green", faFileImport);
-            reloadTests({node});
             close();
         } catch {
             if (session.active) updateToast(t("storage.import_test_error"), "red");
