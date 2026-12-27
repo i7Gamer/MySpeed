@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import {cleanup, click, createElement, render, settle, window} from "../helpers/renderHarness.js";
 import Configuration from "@/common/components/StorageDialog/tabs/Configuration.jsx";
 import {ConfigContext} from "@/common/contexts/Config";
+import {NodeContext} from "@/common/contexts/Node";
+import {TargetsContext} from "@/common/contexts/Targets";
 import {ToastNotificationContext} from "@/common/contexts/ToastNotification";
 
 const originalFetch = globalThis.fetch;
@@ -41,7 +43,9 @@ const mount = (ok, body = {key: "targets"}, status = ok ? 200 : 400) => {
     const view = render(createElement(ConfigContext.Provider,
         {value: [{viewMode: false}, noop, noop]},
         createElement(ToastNotificationContext.Provider, {value: (...args) => calls.toasts.push(args)},
-            createElement(Configuration, {close: () => calls.close++}))));
+            createElement(NodeContext.Provider, {value: [[], noop, 0]},
+                createElement(TargetsContext.Provider, {value: {reloadTargets: noop}},
+                    createElement(Configuration, {close: () => calls.close++}))))));
     return {...view, calls};
 };
 
