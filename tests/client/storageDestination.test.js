@@ -372,8 +372,40 @@ for (const sent of [false, true]) {
             assert.equal(view.calls.filter(call => call.method === "PUT").length, Number(sent));
             assert.equal([...store.records.values()].some(record => record.state === "acknowledged"), sent);
             assert.deepEqual(view.toasts, []);
+            assert.equal(view.routes().filter(route => route === "GET /api/nodes/7/speedtests?limit=30").length,
+                Number(sent), "a committed restore still refreshes the list behind the closed dialog");
         } finally {
             store.restore();
         }
     });
 }
+
+for (const leaves of [false, true]) {
+    it("refreshes a cleared history after the dialog closed, only on its own node (node left: " + leaves + ")", async () => {
+        const held = Promise.withResolvers();
+        const view = await mount(7, {answer: (url, method) => method === "DELETE" ? held.promise : null});
+        press(t("storage.delete"));
+        press(t("storage.confirm_delete"));
+        dismissDuringFade();
+        if (leaves) await view.select(9);
+        const before = view.routes();
+        await act(async () => held.resolve(json({})));
+        await settle();
+        assert.deepEqual(view.routes().slice(before.length),
+            leaves ? [] : ["GET /api/nodes/7/speedtests?limit=30"]);
+        assert.deepEqual(view.toasts, []);
+    });
+}
+
+it("leaves the list alone when clearing the history fails after the dialog closed", async () => {
+    const held = Promise.withResolvers();
+    const view = await mount(7, {answer: (url, method) => method === "DELETE" ? held.promise : null});
+    press(t("storage.delete"));
+    press(t("storage.confirm_delete"));
+    dismissDuringFade();
+    const before = view.routes();
+    await act(async () => held.resolve(new Response(null, {status: 500})));
+    await settle();
+    assert.deepEqual(view.routes(), before);
+    assert.deepEqual(view.toasts, []);
+});
