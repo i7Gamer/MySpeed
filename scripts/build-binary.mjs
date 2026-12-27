@@ -8,7 +8,7 @@ const DEFAULT_ENTRYPOINT = "server/index.js";
 const HARFBUZZ_PACKAGE = "harfbuzzjs";
 // vercel/satori#976 moved shaping into its own layout WASM. Keep an explicit
 // qualified version: a missing dependency on a different release is not proof.
-const SATORI_WITH_INTEGRATED_SHAPING = "0.65.0";
+const SATORI_WITH_INTEGRATED_SHAPING = "0.67.1";
 const QUALIFIED_UNUSED_HARFBUZZ = "0.10.0";
 const HARFBUZZ_ADAPTER = path.join(SCRIPT_DIRECTORY, "binary", "embedded-harfbuzz.mjs");
 const PRODUCTION_EXTERNALS = ["pg", "pg-hstore"];
