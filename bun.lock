@@ -10,7 +10,7 @@
         "@xhmikosr/decompress-targz": "9.0.1",
         "@xhmikosr/decompress-unzip": "8.2.1",
         "bcryptjs": "^3.0.3",
-        "cron-parser": "^5.11.0",
+        "cron-parser": "^5.12.1",
         "cron-validator": "^1.4.0",
         "express": "^5.3.0",
         "express-rate-limit": "8.7.6",
@@ -351,7 +351,7 @@
 
     "cookie-signature": ["cookie-signature@1.2.2", "", {}, "sha512-D76uU73ulSXrD1UXF4KE2TMxVVwhsnCgfAyTg9k8P6KGZjlXKrOLe4dJQKI3Bxi5wjesZoFXJWElNWBjPZMbhg=="],
 
-    "cron-parser": ["cron-parser@5.11.0", "", { "dependencies": { "luxon": "^3.7.2" } }, "sha512-xdyeE3iQWwgRPaS3DJfVD/ZJ5doAdR6xZ8nSXxwWhfupKAUJ32kJKSYGycYl7BWNWoZUXsXKnizs/GcR2DkHyA=="],
+    "cron-parser": ["cron-parser@5.12.1", "", { "dependencies": { "luxon": "^3.7.2" } }, "sha512-MH7hI3BrNqNzFvJy6czIYLVqQPkmFRDzXPf3Y0czmx8+KBaW3P0+TshOYsDixyL8eQbxmekH19cPDUCDXMeJ8w=="],
 
     "cron-validator": ["cron-validator@1.4.0", "", {}, "sha512-wGcJ9FCy65iaU6egSH8b5dZYJF7GU/3Jh06wzaT9lsa5dbqExjljmu+0cJ8cpKn+vUyZa/EM4WAxeLR6SypJXw=="],
 
